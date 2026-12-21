@@ -35,4 +35,3 @@ build/
 .idea/
 *.hprof
 !gradle/wrapper/gradle-wrapper.jar
-port.log

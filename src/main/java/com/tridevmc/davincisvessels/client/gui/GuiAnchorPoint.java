@@ -37,18 +37,18 @@ public final class GuiAnchorPoint extends ComposedUIContainer<ContainerAnchorPoi
                     row.body().e(new ItemDisplay(new ItemStack(DavincisVesselsMod.CONTENT.blockAnchorPoint.get())),
                             icon -> icon.layout().fixedSize(40, 40));
                     row.column(4, details -> {
-                        details.label(() -> text("position", getTitle()));
-                        details.label(() -> text(getMenu().ship() ? "ship" : "land"));
+                        details.label(() -> text("anchor.pos", getTitle()));
+                        details.label(() -> text(getMenu().ship() ? "anchor.mode.vessel" : "anchor.mode.world"));
                         arrow(details, next, "up", ContainerAnchorPoint.Action.NEXT);
-                        details.label(() -> getMenu().count() == 0 ? text("noneLinked")
-                                : text("related", getMenu().relation().toShortString()));
+                        details.label(() -> getMenu().count() == 0 ? text("anchor.norelations")
+                                : text("anchor.related", getMenu().relation().toShortString()));
                         arrow(details, previous, "down", ContainerAnchorPoint.Action.PREVIOUS);
                     });
                 });
                 ui.row(5, actions -> {
                     actions.slots(getMenu(), 0, 1, 1);
-                    actions.button(90, link, () -> text("link"), () -> send(ContainerAnchorPoint.Action.LINK));
-                    actions.button(90, "switch", () -> send(ContainerAnchorPoint.Action.SWITCH));
+                    actions.button(90, link, () -> text("anchor.link"), () -> send(ContainerAnchorPoint.Action.LINK));
+                    actions.button(90, "anchor.switch", () -> send(ContainerAnchorPoint.Action.SWITCH));
                 });
             });
             stack.panel(inventory -> inventory.inventorySlots(getMenu(), 1));

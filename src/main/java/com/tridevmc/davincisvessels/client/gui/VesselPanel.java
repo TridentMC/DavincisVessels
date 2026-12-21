@@ -56,7 +56,7 @@ record VesselPanel(ICompositionScope body) {
     }
 
     static Component text(String key, Object... args) {
-        return Component.translatable("ship.davincisvessels." + key, args);
+        return Component.translatable("gui.davincisvessels." + key, args);
     }
 
     void label(Supplier<Component> value) {

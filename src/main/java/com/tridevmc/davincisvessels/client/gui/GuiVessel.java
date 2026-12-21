@@ -37,8 +37,8 @@ public final class GuiVessel extends ComposedUIContainer<ContainerVessel> {
                 var title = getTitle().getString();
                 ui.label(() -> font.width(title) <= 160 ? getTitle()
                         : Component.literal(font.plainSubstrByWidth(title, 150) + "..."));
-                ui.button(100, disassemble, () -> text("disassemble"), () -> send(ship, HelmActionMessage.Action.DOCK));
-                ui.button(100, "align", () -> send(ship, HelmActionMessage.Action.ALIGN));
+                ui.button(100, disassemble, () -> text("vesselinv.decompile"), () -> send(ship, HelmActionMessage.Action.DOCK));
+                ui.button(100, "vesselinv.align", () -> send(ship, HelmActionMessage.Action.ALIGN));
                 ui.inventory(getMenu(), 0);
             });
             if (ship.canSubmerge()) submersion(frame, ship);
@@ -53,7 +53,7 @@ public final class GuiVessel extends ComposedUIContainer<ContainerVessel> {
         var downHover = VesselPanel.sprite("submerged_hover");
         toggle.setSprites(() -> ship.getSubmerge() ? down : up, () -> ship.getSubmerge() ? downHover : upHover, () -> up);
         toggle.addPressListener((x, y) -> send(ship, HelmActionMessage.Action.SUBMERGE));
-        var hint = new Tooltip(() -> text(ship.getSubmerge() ? "surface" : "submerge"));
+        var hint = new Tooltip(() -> text(ship.getSubmerge() ? "vesselinv.surface" : "vesselinv.submerge"));
         hint.setDelay(0);
         ui.body().e(hint, tip -> {
             tip.layout().fixedSize(32, 32);

@@ -11,9 +11,9 @@ import com.tridevmc.davincisvessels.common.network.message.RenameVesselMessage;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 
-import java.util.function.Supplier;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.function.Supplier;
 
 import static com.tridevmc.davincisvessels.client.gui.VesselPanel.text;
 
@@ -46,18 +46,19 @@ public final class GuiHelm extends ComposedUIContainer<ContainerHelm> {
             if (!compact) frame.column(1, buttons -> actions(buttons, name, false));
             frame.column(0, stack -> {
                 stack.panel(report -> {
-                    report.label(() -> text("status"));
+                    report.label(() -> text("vesselstatus.title"));
                     report.body().e(new Grid(2, 8, 3), grid -> {
                         var fields = new VesselPanel(grid);
-                        fields.label(() -> text("name"));
+                        fields.label(() -> text("vesselstatus.name"));
                         grid.e(name, field -> field.layout().fixedSize(114, 14));
-                        row(fields, "result", () -> text(menu.status().name().toLowerCase(Locale.ROOT)));
-                        row(fields, "type", this::type);
-                        row(fields, "blocks", () -> Component.literal(Integer.toString(menu.blocks())));
-                        row(fields, "balloons", () -> text("ratio", menu.balloons(),
+                        row(fields, "vesselstatus.compilerresult",
+                                () -> text("vesselstatus.result." + menu.status().name().toLowerCase(Locale.ROOT)));
+                        row(fields, "vesselstatus.vesseltype", this::type);
+                        row(fields, "vesselstatus.count.block", () -> Component.literal(Integer.toString(menu.blocks())));
+                        row(fields, "vesselstatus.count.balloon", () -> text("vesselstatus.ratio", menu.balloons(),
                                 menu.blocks() == 0 ? 0 : menu.balloons() * 100 / menu.blocks()));
-                        row(fields, "tiles", () -> Component.literal(Integer.toString(menu.tiles())));
-                        row(fields, "mass", () -> text("weight", menu.mass()));
+                        row(fields, "vesselstatus.count.tileentity", () -> Component.literal(Integer.toString(menu.tiles())));
+                        row(fields, "vesselstatus.mass", () -> text("vesselstatus.weight", menu.mass()));
                     });
                     if (compact) report.row(1, buttons -> actions(buttons, name, true));
                 });
@@ -68,10 +69,10 @@ public final class GuiHelm extends ComposedUIContainer<ContainerHelm> {
 
     private void actions(VesselPanel buttons, TextInput name, boolean compact) {
         buttons.button(compact ? 88 : 100, new Button(),
-                () -> text(name.isEditable() ? "done" : "rename"), () -> rename(name));
-        buttons.button(compact ? 80 : 100, "assemble", () -> send(HelmClientAction.ASSEMBLE));
-        buttons.button(compact ? 37 : 100, undo, () -> text("undo"), () -> send(HelmClientAction.UNDOCOMPILE));
-        buttons.button(compact ? 68 : 100, mount, () -> text("mount"), () -> send(HelmClientAction.MOUNT));
+                () -> text(name.isEditable() ? "vesselstatus.done" : "vesselstatus.rename"), () -> rename(name));
+        buttons.button(compact ? 80 : 100, "vesselstatus.compile", () -> send(HelmClientAction.ASSEMBLE));
+        buttons.button(compact ? 37 : 100, undo, () -> text("vesselstatus.undo"), () -> send(HelmClientAction.UNDOCOMPILE));
+        buttons.button(compact ? 68 : 100, mount, () -> text("vesselstatus.mount"), () -> send(HelmClientAction.MOUNT));
     }
 
     private void rename(TextInput name) {
@@ -92,8 +93,8 @@ public final class GuiHelm extends ComposedUIContainer<ContainerHelm> {
     }
 
     private Component type() {
-        if (getMenu().blocks() == 0) return text("unknown");
-        return text(getMenu().balloons() * 5 >= getMenu().blocks() * 2 ? "airship" : "boat");
+        if (getMenu().blocks() == 0) return text("vesselstatus.type.unknown");
+        return text(getMenu().balloons() * 5 >= getMenu().blocks() * 2 ? "vesselstatus.type.airvessel" : "vesselstatus.type.boat");
     }
 
     private void send(HelmClientAction action) {

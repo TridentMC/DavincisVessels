@@ -28,15 +28,7 @@ dependencies {
 neoForge {
     mods { movingworld { sourceSet(project(':movingworld').sourceSets.main) } }
     runs {
-        client {
-            client()
-            if (project.hasProperty('playtest')) {
-                gameDirectory = file('build/playtest')
-                jvmArgument '-XX:ActiveProcessorCount=2'
-                jvmArgument '-Xmx2G'
-                programArguments.addAll('--width', '920', '--height', '640')
-            }
-        }
+        client { client() }
         server { server() }
     }
 }
