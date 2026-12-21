@@ -1,9 +1,10 @@
 # Davinci's Vessels
+#### A continuation of Archimedes Ships by CKathode
 
 Build with Java 25 for Minecraft 26.3 and NeoForge 26.3.0.119. MovingWorld builds alongside Davinci's Vessels from this checkout. Gradle resolves Compound from the TridentMC Maven repository.
 
 ```powershell
-.\gradlew.bat --max-workers=2 build runGameTestServer
+.\gradlew.bat --max-workers=2 build
 .\gradlew.bat --max-workers=2 runClient -Pplaytest
 ```
 

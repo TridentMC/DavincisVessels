@@ -40,12 +40,3 @@ neoForge {
         server { server() }
     }
 }
-
-neoForge.runs {
-    gameTestServer {
-        type = 'gameTestServer'
-        gameDirectory = file('build/gametest')
-        jvmArgument '-XX:ActiveProcessorCount=2'
-        jvmArgument '-Xmx1G'
-    }
-}

@@ -1,8 +1,0 @@
-{
-  "type": "minecraft:function",
-  "environment": "minecraft:default",
-  "function": "davincisvessels:engine",
-  "max_ticks": 20,
-  "required": true,
-  "structure": "minecraft:empty"
-}
