@@ -1,0 +1,11 @@
+{
+  "type": "crafting_shapeless",
+  "ingredients": [
+    "#c:dyes/green",
+    "#minecraft:wool",
+    "minecraft:string"
+  ],
+  "result": {
+    "id": "davincisvessels:green_balloon"
+  }
+}

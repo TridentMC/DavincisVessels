@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "pattern": [
+    "X ",
+    "XX"
+  ],
+  "key": {
+    "X": "#minecraft:wool"
+  },
+  "result": {
+    "id": "davincisvessels:seat"
+  }
+}

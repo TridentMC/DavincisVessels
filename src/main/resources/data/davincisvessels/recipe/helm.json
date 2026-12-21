@@ -1,0 +1,16 @@
+{
+  "type": "crafting_shaped",
+  "pattern": [
+    "X#X",
+    "#O#",
+    "X#X"
+  ],
+  "key": {
+    "#": "#c:rods/wooden",
+    "X": "#minecraft:planks",
+    "O": "#c:ingots/iron"
+  },
+  "result": {
+    "id": "davincisvessels:helm"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "type": "crafting_shapeless",
+  "ingredients": [
+    "davincisvessels:floater",
+    "#c:dyes"
+  ],
+  "result": {
+    "id": "davincisvessels:buffer"
+  }
+}

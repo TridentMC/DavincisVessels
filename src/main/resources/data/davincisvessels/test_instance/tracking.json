@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:function",
+  "environment": "minecraft:default",
+  "function": "davincisvessels:tracking",
+  "max_ticks": 20,
+  "required": true,
+  "structure": "minecraft:empty"
+}

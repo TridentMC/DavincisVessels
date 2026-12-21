@@ -1,0 +1,10 @@
+{
+  "type": "crafting_shapeless",
+  "ingredients": [
+    "#c:ingots/iron",
+    "#minecraft:beds"
+  ],
+  "result": {
+    "id": "davincisvessels:secured_bed"
+  }
+}

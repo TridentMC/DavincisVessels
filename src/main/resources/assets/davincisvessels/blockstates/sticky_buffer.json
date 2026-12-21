@@ -1,7 +1,7 @@
 {
-    "variants": {
-        "": {
-            "model": "davincisvessels:block/sticky_buffer"
-        }
+  "variants": {
+    "": {
+      "model": "davincisvessels:block/sticky_buffer"
     }
+  }
 }

@@ -1,0 +1,30 @@
+modLoader="javafml"
+loaderVersion="[2,)"
+license="Apache-2.0"
+
+[[mods]]
+modId="davincisvessels"
+version="26.3-6.0.0"
+displayName="Davinci's Vessels"
+description="Mobile block structures for Minecraft"
+
+[[dependencies.davincisvessels]]
+modId="minecraft"
+type="required"
+versionRange="[26.3,26.4)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.davincisvessels]]
+modId="neoforge"
+type="required"
+versionRange="[26.3.0.119,26.4)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.davincisvessels]]
+modId="movingworld"
+type="required"
+versionRange="[26.3-6.0.0]"
+ordering="AFTER"
+side="BOTH"

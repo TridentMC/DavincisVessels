@@ -1,0 +1,16 @@
+{
+  "type": "crafting_shaped",
+  "pattern": [
+    "#O#",
+    "#X#",
+    "###"
+  ],
+  "key": {
+    "#": "#c:ingots/iron",
+    "X": "minecraft:furnace",
+    "O": "minecraft:water_bucket"
+  },
+  "result": {
+    "id": "davincisvessels:engine"
+  }
+}
