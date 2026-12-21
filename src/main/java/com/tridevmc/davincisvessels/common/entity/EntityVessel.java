@@ -2,17 +2,13 @@ package com.tridevmc.davincisvessels.common.entity;
 
 import com.tridevmc.davincisvessels.client.gui.ContainerVessel;
 import com.tridevmc.davincisvessels.common.content.block.BlockAnchorPoint;
-import com.tridevmc.davincisvessels.common.content.block.BlockBalloon;
-import com.tridevmc.davincisvessels.common.control.Banking;
 import com.tridevmc.davincisvessels.common.control.VesselControllerCommon;
 import com.tridevmc.davincisvessels.common.network.message.HelmActionMessage;
 import com.tridevmc.davincisvessels.common.tileentity.TileAnchorPoint;
-import com.tridevmc.davincisvessels.DavincisVesselsMod;
-import com.tridevmc.movingworld.common.chunk.assembly.ChunkDisassembler;
 import com.tridevmc.movingworld.common.chunk.CompressedChunkData;
 import com.tridevmc.movingworld.common.chunk.LocatedBlock;
+import com.tridevmc.movingworld.common.chunk.assembly.ChunkDisassembler;
 import com.tridevmc.movingworld.common.chunk.mobilechunk.MobileChunk;
-import com.tridevmc.movingworld.common.util.FloodFiller;
 
 import com.mojang.serialization.Codec;
 
@@ -26,6 +22,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
@@ -34,12 +32,9 @@ import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.InterpolationHandler;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResult;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Rotation;
-import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
@@ -47,36 +42,31 @@ import net.minecraft.world.phys.Vec3;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.Optional;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 
 public final class EntityVessel extends Entity {
     private MobileChunk hull = new MobileChunk(List.of());
     private final VesselControllerCommon motion = new VesselControllerCommon();
-    private int heading;
     private static final EntityDataAccessor<Integer> PILOT_LOOK =
             SynchedEntityData.defineId(EntityVessel.class, EntityDataSerializers.INT);
     private int lastPilotTick = -1;
     private int keyLift;
     private boolean braking;
-    private VesselCapabilities deck = VesselCapabilities.EMPTY;
-    private final Banking banking = new Banking();
+    private VesselCapabilities capabilities = new VesselCapabilities(hull);
+    private float previousBank;
+    private float bank;
+    private float targetBank;
     private static final EntityDataAccessor<Float> BANK_TARGET =
             SynchedEntityData.defineId(EntityVessel.class, EntityDataSerializers.FLOAT);
-    private boolean airborne;
-    private int keel;
-    private int draft;
     private int fuel;
-    private boolean gauge;
-    private boolean extended;
     private final FuelInventory engines = new FuelInventory(this);
     private static final EntityDataAccessor<Boolean> DIVING =
             SynchedEntityData.defineId(EntityVessel.class, EntityDataSerializers.BOOLEAN);
-    private boolean submersible;
 
     public boolean getSubmerge() { return entityData.get(DIVING); }
-    public boolean canSubmerge() { return submersible; }
+    public boolean canSubmerge() { return capabilities.canSubmerge(); }
 
     public EntityVessel(EntityType<? extends EntityVessel> type, Level level) {
         super(type, level);
@@ -87,30 +77,14 @@ public final class EntityVessel extends Entity {
     }
 
     public boolean canFly() {
-        return airborne;
+        return capabilities.canFly();
     }
 
     public void setMobileChunk(MobileChunk structure) {
-        engines.install(structure);
-        heading = structure.parts().stream().filter(part -> part.state().is(DavincisVesselsMod.CONTENT.blockHelm.get()))
-                .map(part -> part.state().getValue(BlockStateProperties.HORIZONTAL_FACING))
-                .mapToInt(direction -> Math.floorMod((int) direction.toYRot(), 360))
-                .findFirst().orElse(0);
         hull = structure;
-        gauge = hasBlock(DavincisVesselsMod.CONTENT.blockGauge.get());
-        extended = hasBlock(DavincisVesselsMod.CONTENT.blockGaugeExtended.get());
-        deck = VesselCapabilities.from(hull, heading);
+        capabilities = new VesselCapabilities(hull);
+        if (level() instanceof ServerLevel server) engines.install(server, hull);
         if (level().isClientSide() && getFirstPassenger() instanceof Player pilot) faceBow(pilot);
-        keel = hull.parts().stream().mapToInt(p -> p.offset().getY()).min().orElse(0);
-        draft = hull.parts().stream().anyMatch(p -> p.state().is(DavincisVesselsMod.CONTENT.blockFloater.get())) ? 0 : 1;
-        long balloons = hull.parts().stream()
-                .filter(part -> part.state().getBlock() instanceof BlockBalloon).count();
-        airborne = balloons * 5 >= hull.parts().size() * 2;
-        submersible = !airborne && FloodFiller.canSubmerge(hull);
-    }
-
-    private boolean hasBlock(Block block) {
-        return hull.parts().stream().anyMatch(part -> part.state().is(block));
     }
 
     void replacePart(int index, LocatedBlock part) {
@@ -120,7 +94,7 @@ public final class EntityVessel extends Entity {
     }
 
     public void loadCrates(ServerLevel level) {
-        deck.loadCrates(level, this);
+        capabilities.loadCrates(level, this);
     }
 
     @Override
@@ -147,7 +121,7 @@ public final class EntityVessel extends Entity {
             entityData.set(DIVING, false);
         }
         super.removePassenger(passenger);
-        if (passenger instanceof ServerPlayer player && airborne && !player.isCreative()
+        if (passenger instanceof ServerPlayer player && capabilities.canFly() && !player.isCreative()
                 && level().isEmptyBlock(blockPosition().below(3))) {
             player.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 600));
         }
@@ -194,13 +168,13 @@ public final class EntityVessel extends Entity {
     }
 
     private Component instruments(boolean detailed) {
-        String compass = switch (Math.floorMod(quarterTurns() + heading / 90, 4)) {
+        String compass = switch (Math.floorMod(quarterTurns() + capabilities.heading / 90, 4)) {
             case 1 -> "E";
             case 2 -> "S";
             case 3 -> "W";
             default -> "N";
         };
-        String info = compass + "   Y " + blockPosition().getY() + "   " + (airborne ? "Airship" : getSubmerge() ? "Submerged" : "Ship");
+        String info = compass + "   Y " + blockPosition().getY() + "   " + (capabilities.canFly() ? "Airship" : getSubmerge() ? "Submerged" : "Ship");
         if (detailed) info += "   " + hull.parts().size() + " blocks   " + fuel / 20 + "s fuel";
         return Component.literal(info);
     }
@@ -225,7 +199,7 @@ public final class EntityVessel extends Entity {
     }
 
     public VesselPose pose(float partialTick) {
-        return new VesselPose(getYRot(partialTick), heading, banking.angle(partialTick));
+        return new VesselPose(getYRot(partialTick), capabilities.heading, Mth.lerp(partialTick, previousBank, bank));
     }
 
     @Override
@@ -235,12 +209,12 @@ public final class EntityVessel extends Entity {
 
     @Override
     protected boolean canAddPassenger(Entity passenger) {
-        return deck.accepts(passenger, getPassengers());
+        return capabilities.accepts(passenger, getPassengers());
     }
 
     @Override
     protected Vec3 getPassengerAttachmentPoint(Entity passenger, EntityDimensions dimensions, float scale) {
-        return pose(1).rotate(deck.attachment(passenger, getPassengers()));
+        return pose(1).rotate(capabilities.attachment(passenger, getPassengers()));
     }
 
     @Override
@@ -268,7 +242,13 @@ public final class EntityVessel extends Entity {
         if (level() instanceof ServerLevel server && getFirstPassenger() instanceof ServerPlayer pilot) {
             navigate(server, pilot);
         }
-        banking.tick(entityData.get(BANK_TARGET));
+        previousBank = bank;
+        float steeringBank = entityData.get(BANK_TARGET);
+        targetBank += (steeringBank - targetBank) * .3F;
+        bank += (targetBank - bank) * .15F;
+        if (steeringBank == 0 && Math.abs(bank) < .001F && Math.abs(targetBank) < .001F) {
+            bank = targetBank = 0;
+        }
     }
 
     private void navigate(ServerLevel server, ServerPlayer pilot) {
@@ -295,16 +275,16 @@ public final class EntityVessel extends Entity {
         }
         entityData.set(BANK_TARGET, turn == 0 ? 0F : steering * (fuel > 0 ? 6.25F : 5F));
         int climb = keyLift;
-        if (!airborne) climb = buoyancy(server);
-        motion.advance(turn, drive, braking && airborne ? 0 : climb, airborne, fuel > 0, braking);
-        if (!airborne && !getSubmerge() && climb == 0) motion.settle(getY() - blockPosition().getY());
+        if (!capabilities.canFly()) climb = buoyancy(server);
+        motion.advance(turn, drive, braking && capabilities.canFly() ? 0 : climb, capabilities.canFly(), fuel > 0, braking);
+        if (!capabilities.canFly() && !getSubmerge() && climb == 0) motion.settle(getY() - blockPosition().getY());
         if (fuel > 0 && drive != 0) fuel--;
-        if ((gauge || extended) && tickCount % 10 == 0) pilot.sendOverlayMessage(instruments(extended));
+        if ((capabilities.gauge || capabilities.extended) && tickCount % 10 == 0) pilot.sendOverlayMessage(instruments(capabilities.extended));
         moveHull(server);
     }
 
     private int buoyancy(ServerLevel server) {
-        var waterline = blockPosition().above(keel + draft);
+        var waterline = blockPosition().above(capabilities.keel + capabilities.draft);
         boolean supported = server.getFluidState(waterline.below()).is(FluidTags.WATER);
         if (getSubmerge() && supported) return keyLift;
         if (server.getFluidState(waterline).is(FluidTags.WATER)) return 1;
@@ -314,7 +294,7 @@ public final class EntityVessel extends Entity {
 
     private void moveHull(ServerLevel server) {
         var horizontal = new Vec3(motion.sideways(), 0, -motion.forward())
-                .yRot((float) Math.toRadians(-getYRot() - heading));
+                .yRot((float) Math.toRadians(-getYRot() - capabilities.heading));
         if (horizontal.lengthSqr() > 0) {
             var next = position().add(horizontal);
             if (fits(server, next, getYRot())) setPos(next);
@@ -397,5 +377,4 @@ public final class EntityVessel extends Entity {
             entry.store("tile", CompoundTag.CODEC, block.data().get());
         }
     }
-
 }

@@ -1,18 +1,17 @@
 package com.tridevmc.davincisvessels.client.gui;
 
-import com.tridevmc.compound.ui.container.CompoundContainerMenu;
-import com.tridevmc.davincisvessels.common.tileentity.TileEngine;
 import com.tridevmc.davincisvessels.DavincisVesselsMod;
+import com.tridevmc.davincisvessels.common.tileentity.TileEngine;
 
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.Container;
+import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.SimpleContainer;
 
-public final class ContainerEngine extends CompoundContainerMenu {
+public final class ContainerEngine extends ContainerPlayerInventory {
     private final Container engine;
 
     public ContainerEngine(int id, Inventory inventory) {
@@ -30,28 +29,11 @@ public final class ContainerEngine extends CompoundContainerMenu {
                 }
             });
         }
-        for (int i = 9; i < 45; i++) {
-            addSlot(new Slot(inventory, i % 36, 0, 0));
-        }
+        addStandardInventorySlots(inventory, 0, 0);
     }
 
     @Override
     public boolean stillValid(Player player) {
         return engine.stillValid(player);
-    }
-
-    @Override
-    public ItemStack quickMoveStack(Player player, int index) {
-        var slot = getSlot(index);
-        var stack = slot.getItem();
-        if (stack.isEmpty()) return ItemStack.EMPTY;
-        var original = stack.copy();
-        boolean moved = index < TileEngine.SLOTS ? moveItemStackTo(stack, TileEngine.SLOTS, slots.size(), true)
-                : moveItemStackTo(stack, 0, TileEngine.SLOTS, false);
-        if (!moved) return ItemStack.EMPTY;
-        if (stack.isEmpty()) slot.set(ItemStack.EMPTY);
-        else slot.setChanged();
-        slot.onTake(player, stack);
-        return original;
     }
 }

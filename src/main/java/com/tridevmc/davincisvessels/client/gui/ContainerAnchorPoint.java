@@ -1,24 +1,23 @@
 package com.tridevmc.davincisvessels.client.gui;
 
-import com.tridevmc.compound.ui.container.CompoundContainerMenu;
-import com.tridevmc.davincisvessels.common.tileentity.TileAnchorPoint;
 import com.tridevmc.davincisvessels.DavincisVesselsMod;
+import com.tridevmc.davincisvessels.common.tileentity.TileAnchorPoint;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.SimpleContainerData;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.SimpleContainer;
-import net.minecraft.world.SimpleMenuProvider;
 
 import java.util.Objects;
 import java.util.Optional;
 
-public final class ContainerAnchorPoint extends CompoundContainerMenu {
+public final class ContainerAnchorPoint extends ContainerPlayerInventory {
     public enum Action { LINK, SWITCH, PREVIOUS, NEXT }
 
     private final SimpleContainer spare = new SimpleContainer(1);
@@ -44,7 +43,7 @@ public final class ContainerAnchorPoint extends CompoundContainerMenu {
             @Override
             public int getMaxStackSize() { return 1; }
         });
-        for (int i = 9; i < 45; i++) addSlot(new Slot(inventory, i % 36, 0, 0));
+        addStandardInventorySlots(inventory, 0, 0);
     }
 
     public static void open(ServerPlayer player, TileAnchorPoint anchor) {
@@ -105,20 +104,5 @@ public final class ContainerAnchorPoint extends CompoundContainerMenu {
     public void removed(Player player) {
         super.removed(player);
         if (!player.level().isClientSide()) clearContainer(player, spare);
-    }
-
-    @Override
-    public ItemStack quickMoveStack(Player player, int index) {
-        var slot = getSlot(index);
-        var stack = slot.getItem();
-        if (stack.isEmpty()) return ItemStack.EMPTY;
-        var original = stack.copy();
-        boolean moved = index == 0 ? moveItemStackTo(stack, 1, slots.size(), true)
-                : moveItemStackTo(stack, 0, 1, false);
-        if (!moved) return ItemStack.EMPTY;
-        if (stack.isEmpty()) slot.set(ItemStack.EMPTY);
-        else slot.setChanged();
-        slot.onTake(player, stack);
-        return original;
     }
 }

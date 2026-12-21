@@ -1,17 +1,16 @@
 package com.tridevmc.davincisvessels.common.entity;
 
+import com.tridevmc.davincisvessels.DavincisVesselsMod;
 import com.tridevmc.davincisvessels.common.content.block.BlockHelm;
 import com.tridevmc.davincisvessels.common.tileentity.TileHelm;
-import com.tridevmc.davincisvessels.DavincisVesselsMod;
 import com.tridevmc.movingworld.common.chunk.assembly.ChunkAssembler;
-import com.tridevmc.movingworld.common.chunk.LocatedBlock;
 import com.tridevmc.movingworld.common.chunk.mobilechunk.MobileChunk;
 
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 
-import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 
 public final class VesselAssemblyInteractor {
@@ -20,8 +19,14 @@ public final class VesselAssemblyInteractor {
                 .filter(hull -> hull.parts().stream().filter(p -> p.state().getBlock() instanceof BlockHelm).count() == 1);
     }
 
-    public static List<LocatedBlock> layout(MobileChunk hull) {
-        return hull.parts().stream().map(p -> new LocatedBlock(p.offset(), p.state())).toList();
+    public static boolean sameLayout(MobileChunk original, MobileChunk current) {
+        if (original.parts().size() != current.parts().size()) return false;
+        for (int i = 0; i < original.parts().size(); i++) {
+            var a = original.parts().get(i);
+            var b = current.parts().get(i);
+            if (!Objects.equals(a.offset(), b.offset()) || !Objects.equals(a.state(), b.state())) return false;
+        }
+        return true;
     }
 
     public static boolean mount(ServerPlayer pilot, TileHelm helm, MobileChunk hull) {
@@ -32,9 +37,9 @@ public final class VesselAssemblyInteractor {
         if ((!seat.is(DavincisVesselsMod.CONTENT.blockSeat.get()) && !seat.getCollisionShape(server, aft).isEmpty())
                 || !server.getBlockState(aft.above()).getCollisionShape(server, aft.above()).isEmpty()) return false;
         var vessel = new EntityVessel(DavincisVesselsMod.CONTENT.entityVessel.get(), server);
-        vessel.setMobileChunk(hull);
         if (!helm.name().isBlank()) vessel.setCustomName(Component.literal(helm.name()));
         vessel.setPos(pos.getX() + .5, pos.getY(), pos.getZ() + .5);
+        vessel.setMobileChunk(hull);
         if (!server.addFreshEntity(vessel)) return false;
         if (!ChunkAssembler.assemble(server, pos, hull)) {
             vessel.discard();

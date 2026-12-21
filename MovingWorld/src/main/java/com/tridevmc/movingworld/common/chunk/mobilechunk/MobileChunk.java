@@ -2,6 +2,8 @@ package com.tridevmc.movingworld.common.chunk.mobilechunk;
 
 import com.tridevmc.movingworld.common.chunk.LocatedBlock;
 
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Rotation;
 
 import java.util.List;
@@ -12,6 +14,13 @@ public record MobileChunk(List<LocatedBlock> parts) {
 
     public MobileChunk {
         parts = List.copyOf(parts);
+    }
+
+    public void updateNeighbors(ServerLevel level, BlockPos origin) {
+        for (var part : parts) {
+            var pos = origin.offset(part.offset());
+            level.updateNeighborsAt(pos, level.getBlockState(pos).getBlock());
+        }
     }
 
     public MobileChunk rotate(Rotation rotation) {

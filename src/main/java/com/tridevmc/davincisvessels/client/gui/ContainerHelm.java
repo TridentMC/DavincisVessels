@@ -1,19 +1,19 @@
 package com.tridevmc.davincisvessels.client.gui;
 
+import com.tridevmc.davincisvessels.DavincisVesselsMod;
 import com.tridevmc.davincisvessels.common.content.block.BlockBalloon;
 import com.tridevmc.davincisvessels.common.entity.VesselAssemblyInteractor;
 import com.tridevmc.davincisvessels.common.network.HelmClientAction;
 import com.tridevmc.davincisvessels.common.tileentity.TileHelm;
-import com.tridevmc.davincisvessels.DavincisVesselsMod;
 import com.tridevmc.movingworld.common.chunk.mobilechunk.MobileChunk;
 
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.SimpleContainerData;
-import net.minecraft.world.SimpleMenuProvider;
 
 import java.util.List;
 import java.util.Objects;
@@ -32,7 +32,8 @@ public final class ContainerHelm extends ContainerPlayerInventory {
     }
 
     private ContainerHelm(int id, Inventory inventory, Optional<TileHelm> helm) {
-        super(DavincisVesselsMod.CONTENT.containerHelm.get(), id, inventory);
+        super(DavincisVesselsMod.CONTENT.containerHelm.get(), id);
+        addStandardInventorySlots(inventory, 0, 0);
         this.helm = helm;
         addDataSlots(data);
     }
@@ -71,7 +72,7 @@ public final class ContainerHelm extends ContainerPlayerInventory {
         }
         if (button != HelmClientAction.MOUNT.ordinal() || current.isEmpty()) return false;
         var fresh = VesselAssemblyInteractor.scan(pilot, tile);
-        if (fresh.isEmpty() || !Objects.equals(VesselAssemblyInteractor.layout(current.get()), VesselAssemblyInteractor.layout(fresh.get()))) {
+        if (fresh.isEmpty() || !VesselAssemblyInteractor.sameLayout(current.get(), fresh.get())) {
             current = Optional.empty();
             report(Status.CHANGED);
             return true;
@@ -106,5 +107,4 @@ public final class ContainerHelm extends ContainerPlayerInventory {
     public int balloons() { return data.get(3); }
     public int tiles() { return data.get(4); }
     public double mass() { return data.get(5) / 10.0; }
-
 }

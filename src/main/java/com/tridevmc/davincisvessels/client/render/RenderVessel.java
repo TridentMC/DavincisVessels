@@ -10,13 +10,13 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.block.MovingBlockRenderState;
 import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
-import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.RenderShape;
@@ -36,8 +36,8 @@ public final class RenderVessel extends EntityRenderer<EntityVessel, RenderVesse
         super(context);
     }
 
-    static final class State extends EntityRenderState {
-        int vesselId;
+    public static final class State extends EntityRenderState {
+        public int vesselId;
         VesselPose pose;
         List<MovingBlockRenderState> blocks = List.of();
     }
@@ -107,7 +107,7 @@ public final class RenderVessel extends EntityRenderer<EntityVessel, RenderVesse
         return current;
     }
 
-    float cameraDistance(EntityVessel vessel) {
+    public float cameraDistance(EntityVessel vessel) {
         var bounds = geometry(vessel).bounds;
         double reach = Math.max(Math.max(Math.abs(bounds.minX), Math.abs(bounds.maxX)),
                 Math.max(Math.abs(bounds.minZ), Math.abs(bounds.maxZ)));

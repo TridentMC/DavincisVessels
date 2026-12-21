@@ -6,21 +6,22 @@ import com.tridevmc.movingworld.common.chunk.mobilechunk.MobileChunk;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
-import java.util.function.Predicate;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Queue;
 import java.util.Set;
+import java.util.function.Predicate;
 
 public final class ChunkAssembler {
     public static Optional<MobileChunk> scan(ServerLevel level, BlockPos origin,
-                                                Predicate<BlockState> boundary) {
+                                           Predicate<BlockState> boundary) {
         Set<BlockPos> visited = new HashSet<>();
         Queue<BlockPos> queue = new ArrayDeque<>();
         List<LocatedBlock> parts = new ArrayList<>();
@@ -51,6 +52,18 @@ public final class ChunkAssembler {
                 return false;
             }
         }
-        return ChunkTransfer.transfer(level, origin, chunk.parts(), false);
+        int flags = Block.UPDATE_CLIENTS | Block.UPDATE_SKIP_ALL_SIDEEFFECTS;
+        for (int i = 0; i < chunk.parts().size(); i++) {
+            var block = chunk.parts().get(i);
+            var pos = origin.offset(block.offset());
+            if (level.setBlock(pos, block.state().getFluidState().createLegacyBlock(), flags)) continue;
+            for (int j = i - 1; j >= 0; j--) {
+                var removed = chunk.parts().get(j);
+                removed.place(level, origin.offset(removed.offset()));
+            }
+            return false;
+        }
+        chunk.updateNeighbors(level, origin);
+        return true;
     }
 }

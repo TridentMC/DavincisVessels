@@ -1,5 +1,6 @@
-package com.tridevmc.davincisvessels.client.render;
+package com.tridevmc.davincisvessels.client.handler;
 
+import com.tridevmc.davincisvessels.client.render.RenderVessel;
 import com.tridevmc.davincisvessels.common.entity.EntityVessel;
 
 import net.minecraft.client.Minecraft;
@@ -13,7 +14,7 @@ import net.neoforged.neoforge.event.level.LevelEvent;
 import java.util.HashSet;
 import java.util.Objects;
 
-public final class VesselVisibility {
+public final class ClientHookContainer {
     private final HashSet<EntityVessel> tracked = new HashSet<>();
     private final HashSet<Integer> extracted = new HashSet<>();
 

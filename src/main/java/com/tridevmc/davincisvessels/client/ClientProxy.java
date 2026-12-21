@@ -1,16 +1,16 @@
 package com.tridevmc.davincisvessels.client;
 
+import com.tridevmc.davincisvessels.DavincisVesselsMod;
 import com.tridevmc.davincisvessels.client.control.DavincisKeybinds;
 import com.tridevmc.davincisvessels.client.control.VesselKeyHandler;
 import com.tridevmc.davincisvessels.client.gui.GuiAnchorPoint;
 import com.tridevmc.davincisvessels.client.gui.GuiEngine;
 import com.tridevmc.davincisvessels.client.gui.GuiHelm;
 import com.tridevmc.davincisvessels.client.gui.GuiVessel;
+import com.tridevmc.davincisvessels.client.handler.ClientHookContainer;
 import com.tridevmc.davincisvessels.client.render.RenderVessel;
 import com.tridevmc.davincisvessels.client.render.TileEntityHelmRenderer;
-import com.tridevmc.davincisvessels.client.render.VesselVisibility;
 import com.tridevmc.davincisvessels.common.CommonProxy;
-import com.tridevmc.davincisvessels.DavincisVesselsMod;
 
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
@@ -34,7 +34,7 @@ public final class ClientProxy extends CommonProxy {
             event.register(DavincisVesselsMod.CONTENT.containerEngine.get(), GuiEngine::new);
         });
         NeoForge.EVENT_BUS.addListener(controls::updateControl);
-        new VesselVisibility().register(NeoForge.EVENT_BUS);
+        new ClientHookContainer().register(NeoForge.EVENT_BUS);
     }
 
     private void register(EntityRenderersEvent.RegisterRenderers event) {

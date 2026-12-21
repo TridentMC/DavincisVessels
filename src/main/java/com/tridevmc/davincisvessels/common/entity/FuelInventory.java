@@ -1,42 +1,48 @@
 package com.tridevmc.davincisvessels.common.entity;
 
 import com.tridevmc.davincisvessels.DavincisVesselsMod;
+import com.tridevmc.davincisvessels.common.tileentity.TileEngine;
+import com.tridevmc.movingworld.common.chunk.LocatedBlock;
 import com.tridevmc.movingworld.common.chunk.mobilechunk.MobileChunk;
 
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.ProblemReporter;
+import net.minecraft.world.level.storage.TagValueInput;
 
-import java.util.HashMap;
-import java.util.List;
-import java.util.stream.IntStream;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Optional;
 
 final class FuelInventory {
     private final EntityVessel vessel;
-    private final HashMap<Integer, ShipEngine> engines = new HashMap<>();
-    private List<Integer> indices = List.of();
+    private final Map<Integer, TileEngine> engines = new LinkedHashMap<>();
 
     FuelInventory(EntityVessel vessel) {
         this.vessel = vessel;
     }
 
-    void install(MobileChunk hull) {
+    void install(ServerLevel level, MobileChunk hull) {
         engines.clear();
-        indices = IntStream.range(0, hull.parts().size())
-                .filter(i -> hull.parts().get(i).state().is(DavincisVesselsMod.CONTENT.blockEngine.get()))
-                .boxed().toList();
-    }
-
-    private ShipEngine engineAt(ServerLevel level, int index) {
-        return engines.computeIfAbsent(index, i -> new ShipEngine(level,
-                vessel.blockPosition().offset(vessel.getMobileChunk().parts().get(i).offset()), vessel.getMobileChunk().parts().get(i)));
+        for (int i = 0; i < hull.parts().size(); i++) {
+            var part = hull.parts().get(i);
+            if (!part.state().is(DavincisVesselsMod.CONTENT.blockEngine.get())) continue;
+            var engine = new TileEngine(vessel.blockPosition().offset(part.offset()), part.state());
+            engine.loadWithComponents(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(),
+                    part.data().orElseThrow()));
+            engines.put(i, engine);
+        }
     }
 
     int refuel(ServerLevel level) {
-        for (int i : indices) {
+        for (var entry : engines.entrySet()) {
+            int i = entry.getKey();
             var part = vessel.getMobileChunk().parts().get(i);
-            var result = engineAt(level, i).burn(level, part);
-            if (result.isEmpty()) continue;
-            vessel.replacePart(i, result.get().engine());
-            return result.get().ticks();
+            var engine = entry.getValue();
+            int ticks = engine.burn(level);
+            if (ticks == 0) continue;
+            vessel.replacePart(i, new LocatedBlock(part.offset(), part.state(),
+                    Optional.of(engine.saveWithFullMetadata(level.registryAccess()))));
+            return ticks;
         }
         return 0;
     }

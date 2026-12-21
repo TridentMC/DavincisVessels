@@ -1,37 +1,67 @@
 package com.tridevmc.davincisvessels.common.entity;
 
 import com.tridevmc.davincisvessels.DavincisVesselsMod;
-import com.tridevmc.movingworld.common.chunk.LocatedBlock;
+import com.tridevmc.davincisvessels.common.content.block.BlockBalloon;
 import com.tridevmc.movingworld.common.chunk.mobilechunk.MobileChunk;
+import com.tridevmc.movingworld.common.util.FloodFiller;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
-record VesselCapabilities(Vec3 pilot, List<BlockPos> seats, List<BlockPos> crates) {
-    static final VesselCapabilities EMPTY = new VesselCapabilities(Vec3.ZERO, List.of(), List.of());
+public final class VesselCapabilities {
+    private final List<BlockPos> seats = new ArrayList<>();
+    private final List<BlockPos> crates = new ArrayList<>();
+    private Vec3 pilot = Vec3.ZERO;
+    private boolean canFly;
+    private boolean canSubmerge;
+    int heading;
+    int keel;
+    int draft = 1;
+    boolean gauge;
+    boolean extended;
 
-    static VesselCapabilities from(MobileChunk hull, int heading) {
+    VesselCapabilities(MobileChunk chunk) {
+        if (chunk.parts().isEmpty()) return;
+        var content = DavincisVesselsMod.CONTENT;
+        int balloons = 0;
+        for (var part : chunk.parts()) {
+            var state = part.state();
+            keel = Math.min(keel, part.offset().getY());
+            if (state.is(content.blockHelm.get())) {
+                heading = Math.floorMod((int) state.getValue(BlockStateProperties.HORIZONTAL_FACING).toYRot(), 360);
+            } else if (state.is(content.blockSeat.get())) {
+                seats.add(part.offset());
+            } else if (state.is(content.blockCrate.get())) {
+                crates.add(part.offset());
+            } else if (state.getBlock() instanceof BlockBalloon) {
+                balloons++;
+            } else if (state.is(content.blockFloater.get())) {
+                draft = 0;
+            } else if (state.is(content.blockGauge.get())) {
+                gauge = true;
+            } else if (state.is(content.blockGaugeExtended.get())) {
+                extended = true;
+            }
+        }
+        canFly = balloons * 5 >= chunk.parts().size() * 2;
+        canSubmerge = !canFly && FloodFiller.canSubmerge(chunk);
         var aft = new Vec3(0, 0, 1).yRot((float) Math.toRadians(-heading));
         var behind = BlockPos.containing(aft.add(.5, 0, .5));
-        var seats = offsets(hull, DavincisVesselsMod.CONTENT.blockSeat.get());
-        var pilot = aft.scale(.94).add(0, seats.contains(behind) ? .38 : .12, 0);
-        return new VesselCapabilities(pilot, seats.stream().filter(pos -> !Objects.equals(pos, behind)).toList(),
-                offsets(hull, DavincisVesselsMod.CONTENT.blockCrate.get()));
+        pilot = aft.scale(.94).add(0, seats.remove(behind) ? .38 : .12, 0);
     }
 
-    private static List<BlockPos> offsets(MobileChunk hull, Block block) {
-        return hull.parts().stream().filter(part -> part.state().is(block))
-                .map(LocatedBlock::offset).toList();
-    }
+    public boolean canFly() { return canFly; }
+    public boolean canSubmerge() { return canSubmerge; }
 
     void loadCrates(ServerLevel level, EntityVessel vessel) {
         for (var offset : crates) {
