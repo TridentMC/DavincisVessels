@@ -6,7 +6,6 @@ import com.tridevmc.davincisvessels.common.content.block.BlockBalloon;
 import com.tridevmc.davincisvessels.common.control.Banking;
 import com.tridevmc.davincisvessels.common.control.VesselControllerCommon;
 import com.tridevmc.davincisvessels.common.network.message.HelmActionMessage;
-import com.tridevmc.davincisvessels.common.network.message.VesselHullMessage;
 import com.tridevmc.davincisvessels.common.tileentity.TileAnchorPoint;
 import com.tridevmc.davincisvessels.DavincisVesselsMod;
 import com.tridevmc.movingworld.common.chunk.assembly.ChunkDisassembler;
@@ -14,6 +13,8 @@ import com.tridevmc.movingworld.common.chunk.CompressedChunkData;
 import com.tridevmc.movingworld.common.chunk.LocatedBlock;
 import com.tridevmc.movingworld.common.chunk.mobilechunk.MobileChunk;
 import com.tridevmc.movingworld.common.util.FloodFiller;
+
+import com.mojang.serialization.Codec;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -43,12 +44,14 @@ import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.Vec3;
 
+import java.nio.ByteBuffer;
 import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.Optional;
 import java.util.List;
 import java.util.Objects;
 
 public final class EntityVessel extends Entity {
-    private CompoundTag geometry = new CompoundTag();
     private MobileChunk hull = new MobileChunk(List.of());
     private final VesselControllerCommon motion = new VesselControllerCommon();
     private int heading;
@@ -87,12 +90,7 @@ public final class EntityVessel extends Entity {
         return airborne;
     }
 
-    public CompoundTag visibleGeometry() {
-        return geometry;
-    }
-
     public void setMobileChunk(MobileChunk structure) {
-        if (!level().isClientSide()) geometry = VesselHullMessage.encode(structure);
         engines.install(structure);
         heading = structure.parts().stream().filter(part -> part.state().is(DavincisVesselsMod.CONTENT.blockHelm.get()))
                 .map(part -> part.state().getValue(BlockStateProperties.HORIZONTAL_FACING))
@@ -372,13 +370,32 @@ public final class EntityVessel extends Entity {
     protected void readAdditionalSaveData(ValueInput input) {
         fuel = input.getIntOr("Fuel", 0);
         input.getInt("Turn").ifPresent(turn -> setYRot(turn * 90F));
-        setMobileChunk(CompressedChunkData.read(input));
+        var bytes = input.read("chunk", Codec.BYTE_BUFFER).orElseThrow();
+        var data = new byte[bytes.remaining()];
+        bytes.get(data);
+        var chunk = new CompressedChunkData(data).loadBlocks();
+        var tiles = new HashMap<BlockPos, CompoundTag>();
+        for (var entry : input.childrenListOrEmpty("tiles")) {
+            var pos = entry.getIntArray("pos").orElseThrow();
+            tiles.put(new BlockPos(pos[0], pos[1], pos[2]), entry.read("tile", CompoundTag.CODEC).orElseThrow());
+        }
+        setMobileChunk(new MobileChunk(chunk.parts().stream().map(block -> new LocatedBlock(
+                block.offset(), block.state(), Optional.ofNullable(tiles.get(block.offset())))).toList()));
     }
 
     @Override
     protected void addAdditionalSaveData(ValueOutput output) {
         output.putInt("Fuel", fuel);
-        CompressedChunkData.write(output, hull);
+        output.store("chunk", Codec.BYTE_BUFFER, ByteBuffer.wrap(new CompressedChunkData(hull).getBytes()));
+        var tiles = output.childrenList("tiles");
+        for (var block : hull.parts()) {
+            if (block.data().isEmpty()) continue;
+            var entry = tiles.addChild();
+            var pos = block.offset();
+            entry.putIntArray("pos", new int[]{pos.getX(), pos.getY(), pos.getZ()});
+            entry.putInt("state", Block.getId(block.state()));
+            entry.store("tile", CompoundTag.CODEC, block.data().get());
+        }
     }
 
 }

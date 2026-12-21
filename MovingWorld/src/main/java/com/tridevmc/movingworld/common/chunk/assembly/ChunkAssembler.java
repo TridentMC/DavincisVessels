@@ -34,6 +34,9 @@ public final class ChunkAssembler {
             if (parts.size() >= MobileChunk.LIMIT || state.getDestroySpeed(level, pos) < 0
                     || !level.getWorldBorder().isWithinBounds(pos)) return Optional.empty();
             var block = LocatedBlock.capture(level, origin, pos);
+            var offset = block.offset();
+            if (offset.getX() != (byte) offset.getX() || offset.getY() != (byte) offset.getY()
+                    || offset.getZ() != (byte) offset.getZ()) return Optional.empty();
             if (state.hasBlockEntity() && block.data().isEmpty()) return Optional.empty();
             parts.add(block);
             for (Direction direction : Direction.values()) queue.add(pos.relative(direction));
