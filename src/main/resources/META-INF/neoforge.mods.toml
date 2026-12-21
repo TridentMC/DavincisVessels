@@ -6,7 +6,10 @@ license="Apache-2.0"
 modId="davincisvessels"
 version="26.3-6.0.0"
 displayName="Davinci's Vessels"
-description="Mobile block structures for Minecraft"
+description='''
+Craft and create your own vessel...
+And sail it across the seven seas!
+'''
 
 [[dependencies.davincisvessels]]
 modId="minecraft"

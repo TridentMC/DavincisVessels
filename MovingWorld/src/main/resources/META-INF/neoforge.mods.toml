@@ -6,7 +6,9 @@ license="Apache-2.0"
 modId="movingworld"
 version="26.3-6.0.0"
 displayName="MovingWorld"
-description="Mobile block structures for Minecraft"
+description='''
+A Library for allowing the movement of collections of blocks and tile entities.
+'''
 
 [[dependencies.movingworld]]
 modId="minecraft"
