@@ -1,16 +1,13 @@
 # Davinci's Vessels
 
-Build with Java 25 for Minecraft 26.3 and NeoForge 26.3.0.119. MovingWorld builds alongside Davinci's Vessels from this checkout. The local Compound 26.3 checkout includes the network and UI fixes. Install it into Maven Local before building:
+Build with Java 25 for Minecraft 26.3 and NeoForge 26.3.0.119. MovingWorld builds alongside Davinci's Vessels from this checkout. Gradle resolves Compound from the TridentMC Maven repository.
 
 ```powershell
-Push-Location ..\Compound
-.\gradlew.bat :publishAllPublicationToMavenLocal '-PversionTag=-dv26.3-SNAPSHOT'
-Pop-Location
 .\gradlew.bat --max-workers=2 build runGameTestServer
 .\gradlew.bat --max-workers=2 runClient -Pplaytest
 ```
 
-Install the shaded jar from build/libs and MovingWorld from MovingWorld/build/libs. The slim jar omits Compound. The playtest profile uses build/playtest and is removed by Gradle clean.
+Install the jars from `build/libs` and `MovingWorld/build/libs` alongside the [Compound library](https://repo.tridevmc.com/com/tridevmc/compound/compound-all/2.0.0-SNAPSHOT/) on both client and server. The playtest profile uses build/playtest and is removed by Gradle clean.
 
 ## Sailing
 
