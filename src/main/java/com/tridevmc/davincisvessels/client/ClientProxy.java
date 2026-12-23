@@ -20,13 +20,10 @@ import com.tridevmc.davincisvessels.client.render.TileEntityHelmRenderer;
 import com.tridevmc.davincisvessels.common.CommonProxy;
 import com.tridevmc.davincisvessels.common.content.DavincisVesselsContent;
 import com.tridevmc.movingworld.client.render.RenderMovingWorld;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
-import net.minecraft.world.level.Level;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
@@ -80,10 +77,5 @@ public class ClientProxy extends CommonProxy {
             default -> throw new IllegalArgumentException("No screen for container " + container.getClass().getName());
         };
         return (AbstractContainerScreen<AbstractContainerMenu>) screen;
-    }
-
-    @Override
-    public Level getWorld(ResourceKey<Level> dimension) {
-        return Minecraft.getInstance().level;
     }
 }

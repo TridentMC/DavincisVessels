@@ -49,6 +49,12 @@ public class EntitySeat extends Entity {
         return InterpolationHandler.NO_OP;
     }
 
+    // Seats are recreated by the vessel that owns them.
+    @Override
+    public boolean save(ValueOutput output) {
+        return false;
+    }
+
     @Override
     protected void readAdditionalSaveData(ValueInput compound) {
     }

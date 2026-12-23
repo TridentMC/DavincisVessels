@@ -10,7 +10,7 @@ import net.neoforged.fml.LogicalSide;
 @RegisteredMessage(channel = "movingworld", destination = LogicalSide.SERVER)
 public class MovingWorldClientActionMessage extends Message {
 
-    public EntityMovingWorld movingWorld;
+    public int movingWorldId;
     public MovingWorldClientAction action;
 
     public MovingWorldClientActionMessage() {
@@ -19,7 +19,7 @@ public class MovingWorldClientActionMessage extends Message {
 
     public MovingWorldClientActionMessage(EntityMovingWorld movingWorld, MovingWorldClientAction action) {
         super();
-        this.movingWorld = movingWorld;
+        this.movingWorldId = movingWorld.getId();
         this.action = action;
 
         if (action == MovingWorldClientAction.DISASSEMBLE || action == MovingWorldClientAction.DISASSEMBLEWITHOVERWRITE) {
@@ -29,7 +29,8 @@ public class MovingWorldClientActionMessage extends Message {
 
     @Override
     public void handle(Player sender) {
-        if (movingWorld == null || sender != movingWorld.getControllingPassenger())
+        if (!(sender.level().getEntity(movingWorldId) instanceof EntityMovingWorld movingWorld)
+                || sender != movingWorld.getControllingPassenger())
             return;
 
         switch (action) {

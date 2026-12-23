@@ -13,7 +13,7 @@ import net.neoforged.fml.LogicalSide;
 @RegisteredMessage(channel = "movingworld", destination = LogicalSide.CLIENT)
 public class MovingWorldBlockChangeMessage extends Message {
 
-    public EntityMovingWorld movingWorld;
+    public int movingWorldId;
     public CompressedChunkData compressedChunkData;
 
     public MovingWorldBlockChangeMessage() {
@@ -22,13 +22,13 @@ public class MovingWorldBlockChangeMessage extends Message {
 
     public MovingWorldBlockChangeMessage(EntityMovingWorld movingWorld, CompressedChunkData compressedChunkData) {
         super();
-        this.movingWorld = movingWorld;
+        this.movingWorldId = movingWorld.getId();
         this.compressedChunkData = compressedChunkData;
     }
 
     @Override
     public void handle(Player sender) {
-        if (movingWorld == null || compressedChunkData == null)
+        if (!(sender.level().getEntity(movingWorldId) instanceof EntityMovingWorld movingWorld) || compressedChunkData == null)
             return;
         compressedChunkData.loadBlocks(movingWorld.getMobileChunk());
     }

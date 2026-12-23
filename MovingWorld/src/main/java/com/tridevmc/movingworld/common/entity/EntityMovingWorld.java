@@ -57,7 +57,14 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import net.neoforged.neoforge.entity.IEntityWithComplexSpawn;
 import org.jspecify.annotations.Nullable;
 
-import java.util.*;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
 import javax.annotation.Nonnull;
 
 /**
@@ -750,24 +757,25 @@ public abstract class EntityMovingWorld extends Entity implements IEntityWithCom
         this.discard();
     }
 
-    protected void fillAirBlocks(Set<BlockPos> set, BlockPos pos) {
-        if (pos.getX() < this.mobileChunk.minX() - 1 || pos.getX() > this.mobileChunk.maxX()
-                || pos.getY() < this.mobileChunk.minY() - 1 || pos.getY() > this.mobileChunk.maxY()
-                || pos.getZ() < this.mobileChunk.minZ() - 1 || pos.getZ() > this.mobileChunk.maxZ()) {
-            return;
-        }
-        if (set.contains(pos)) {
-            return;
-        }
+    protected void fillAirBlocks(BlockPos start) {
+        Set<BlockPos> set = new HashSet<>();
+        Deque<BlockPos> open = new ArrayDeque<>();
+        open.add(start);
+        while (!open.isEmpty()) {
+            BlockPos pos = open.remove();
+            if (pos.getX() < this.mobileChunk.minX() - 1 || pos.getX() > this.mobileChunk.maxX()
+                    || pos.getY() < this.mobileChunk.minY() - 1 || pos.getY() > this.mobileChunk.maxY()
+                    || pos.getZ() < this.mobileChunk.minZ() - 1 || pos.getZ() > this.mobileChunk.maxZ()) {
+                continue;
+            }
 
-        set.add(pos);
-        if (this.mobileChunk.removeBlock(pos, true)) {
-            this.fillAirBlocks(set, pos.offset(0, 1, 0));
-            //fillAirBlocks(set, x, y - 1, z);
-            this.fillAirBlocks(set, pos.offset(-1, 0, 0));
-            this.fillAirBlocks(set, pos.offset(0, 0, -1));
-            this.fillAirBlocks(set, pos.offset(1, 0, 0));
-            this.fillAirBlocks(set, pos.offset(0, 0, 1));
+            if (set.add(pos) && this.mobileChunk.removeBlock(pos, true)) {
+                open.add(pos.offset(0, 1, 0));
+                open.add(pos.offset(-1, 0, 0));
+                open.add(pos.offset(0, 0, -1));
+                open.add(pos.offset(1, 0, 0));
+                open.add(pos.offset(0, 0, 1));
+            }
         }
     }
 

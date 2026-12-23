@@ -4,6 +4,7 @@ import com.tridevmc.compound.network.message.Message;
 import com.tridevmc.compound.network.message.RegisteredMessage;
 import com.tridevmc.davincisvessels.common.tileentity.TileHelm;
 import com.tridevmc.movingworld.common.chunk.assembly.AssembleResult;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.fml.LogicalSide;
 
@@ -13,13 +14,13 @@ import net.neoforged.fml.LogicalSide;
 @RegisteredMessage(channel = "davincisvessels", destination = LogicalSide.CLIENT)
 public class AssembleResultMessage extends Message {
 
-    public TileHelm helm;
+    public BlockPos pos;
     public AssembleResult result;
     public boolean setPrevious;
 
     public AssembleResultMessage(TileHelm helm, AssembleResult result, boolean setPrevious) {
         super();
-        this.helm = helm;
+        this.pos = helm.getBlockPos();
         this.result = result;
         this.setPrevious = setPrevious;
     }
@@ -30,7 +31,7 @@ public class AssembleResultMessage extends Message {
 
     @Override
     public void handle(Player sender) {
-        if (helm == null)
+        if (sender == null || !(sender.level().getBlockEntity(pos) instanceof TileHelm helm))
             return;
 
         if (setPrevious) {

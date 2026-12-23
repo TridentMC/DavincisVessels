@@ -1,12 +1,17 @@
 package com.tridevmc.movingworld.common.util;
 
+import com.tridevmc.movingworld.MovingWorldMod;
+import com.tridevmc.movingworld.common.config.BlockDensityData;
+import com.tridevmc.movingworld.common.config.MovingWorldConfig;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 
 public class MaterialDensity {
     public static final float WATER_DENSITY = 1.000F;
@@ -14,6 +19,24 @@ public class MaterialDensity {
 
     private static Map<SoundType, Float> materialDensityMap = new HashMap<>();
     private static Map<String, Float> blockDensityMap = new HashMap<>();
+
+    public static void loadConfig(MovingWorldConfig config) {
+        materialDensityMap.clear();
+        blockDensityMap.clear();
+        forEach(config.materialDensities, data -> addDensity(data.getBlock().defaultBlockState().getSoundType(), data.getDensity()));
+        forEach(config.blockDensities, data -> addDensity(data.getBlock(), data.getDensity()));
+    }
+
+    private static void forEach(List<String> densities, Consumer<BlockDensityData> consumer) {
+        for (String entry : densities) {
+            BlockDensityData data = BlockDensityData.fromString(entry);
+            if (data == null) {
+                MovingWorldMod.LOG.warn("Ignoring invalid density entry " + entry);
+            } else {
+                consumer.accept(data);
+            }
+        }
+    }
 
     public static void addDensity(SoundType mat, float dens) {
         materialDensityMap.put(mat, dens);

@@ -118,9 +118,8 @@ public class DavincisVesselsContent {
     private void onEntityRegister(RegisterEvent.RegisterHelper<EntityType<?>> registry) {
         this.entityVessel = this.registerEntity(registry, "vesselmod", EntityType.Builder.<EntityVessel>of((t, world) -> new EntityVessel(world), MobCategory.MISC)
                 .sized(1, 1).clientTrackingRange(12).updateInterval(2).setShouldReceiveVelocityUpdates(true).fireImmune());
-        // Seats are recreated by the vessel that owns them.
         this.entitySeat = this.registerEntity(registry, "attachment_seat", EntityType.Builder.<EntitySeat>of((t, world) -> new EntitySeat(world), MobCategory.MISC)
-                .sized(1, 1).clientTrackingRange(12).updateInterval(20).setShouldReceiveVelocityUpdates(false).noSave());
+                .sized(1, 1).clientTrackingRange(12).updateInterval(20).setShouldReceiveVelocityUpdates(false));
         this.entityParachute = this.registerEntity(registry, "parachute", EntityType.Builder.<EntityParachute>of((t, world) -> new EntityParachute(world), MobCategory.MISC)
                 .sized(1, 1).clientTrackingRange(12).updateInterval(2).setShouldReceiveVelocityUpdates(true));
     }

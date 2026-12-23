@@ -10,7 +10,7 @@ import net.neoforged.fml.LogicalSide;
 @RegisteredMessage(channel = "movingworld", destination = LogicalSide.SERVER)
 public class MovingWorldDataRequestMessage extends Message {
 
-    public EntityMovingWorld movingWorld;
+    public int movingWorldId;
 
     public MovingWorldDataRequestMessage() {
         super();
@@ -18,12 +18,12 @@ public class MovingWorldDataRequestMessage extends Message {
 
     public MovingWorldDataRequestMessage(EntityMovingWorld movingWorld) {
         super();
-        this.movingWorld = movingWorld;
+        this.movingWorldId = movingWorld.getId();
     }
 
     @Override
     public void handle(Player sender) {
-        if (movingWorld == null)
+        if (!(sender.level().getEntity(movingWorldId) instanceof EntityMovingWorld movingWorld))
             return;
 
         if (sender instanceof ServerPlayer)

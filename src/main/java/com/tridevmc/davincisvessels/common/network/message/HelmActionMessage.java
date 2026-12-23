@@ -5,10 +5,9 @@ import com.tridevmc.compound.network.message.RegisteredMessage;
 import com.tridevmc.davincisvessels.client.gui.ContainerHelm;
 import com.tridevmc.davincisvessels.common.network.HelmClientAction;
 import com.tridevmc.davincisvessels.common.tileentity.TileHelm;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.fml.LogicalSide;
-
-import java.util.Objects;
 
 /**
  * Created by darkevilmac on 2/2/2017.
@@ -16,7 +15,7 @@ import java.util.Objects;
 @RegisteredMessage(channel = "davincisvessels", destination = LogicalSide.SERVER)
 public class HelmActionMessage extends Message {
 
-    public TileHelm helm;
+    public BlockPos pos;
     public HelmClientAction action;
 
     public HelmActionMessage() {
@@ -25,15 +24,17 @@ public class HelmActionMessage extends Message {
 
     public HelmActionMessage(TileHelm helm, HelmClientAction action) {
         super();
-        this.helm = helm;
+        this.pos = helm.getBlockPos();
         this.action = action;
     }
 
     @Override
     public void handle(Player sender) {
-        if (helm == null || !(sender.containerMenu instanceof ContainerHelm container)
-                || !Objects.equals(container.helm, helm) || !container.stillValid(sender))
+        if (!(sender.containerMenu instanceof ContainerHelm container)
+                || !container.helm.getBlockPos().equals(pos) || !container.stillValid(sender))
             return;
+
+        TileHelm helm = container.helm;
 
         switch (action) {
             case ASSEMBLE:

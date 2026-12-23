@@ -1,13 +1,10 @@
 package com.tridevmc.movingworld.common.entity;
 
-import com.tridevmc.movingworld.MovingWorldMod;
 import com.tridevmc.movingworld.common.chunk.mobilechunk.MobileChunk;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.state.BlockState;
-
-import java.util.HashSet;
 
 public abstract class MovingWorldHandlerCommon {
 
@@ -41,11 +38,7 @@ public abstract class MovingWorldHandlerCommon {
         }
 
         movingWorld.setSize(Math.max(chunk.maxX() - chunk.minX(), chunk.maxZ() - chunk.minZ()), chunk.maxY() - chunk.minY());
-        try {
-            movingWorld.fillAirBlocks(new HashSet<>(), new BlockPos(-1, -1, -1));
-        } catch (StackOverflowError e) {
-            MovingWorldMod.LOG.error("Failure during moving world post-initialization", e);
-        }
+        movingWorld.fillAirBlocks(new BlockPos(-1, -1, -1));
 
         movingWorld.setLayeredBlockVolumeCount(new int[chunk.maxY() - chunk.minY()]);
         for (int y = 0; y < movingWorld.getLayeredBlockVolumeCount().length; y++) {

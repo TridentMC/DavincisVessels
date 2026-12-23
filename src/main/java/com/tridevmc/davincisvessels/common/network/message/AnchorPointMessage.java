@@ -6,23 +6,23 @@ import com.tridevmc.davincisvessels.client.gui.ContainerAnchorPoint;
 import com.tridevmc.davincisvessels.common.tileentity.AnchorInstance;
 import com.tridevmc.davincisvessels.common.tileentity.BlockLocation;
 import com.tridevmc.davincisvessels.common.tileentity.TileAnchorPoint;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.neoforged.fml.LogicalSide;
 
 import java.util.Map;
-import java.util.Objects;
 import java.util.UUID;
 
 @RegisteredMessage(channel = "davincisvessels", destination = LogicalSide.SERVER)
 public class AnchorPointMessage extends Message {
 
-    public TileAnchorPoint anchorPoint;
+    public BlockPos pos;
     public TileAnchorPoint.AnchorPointAction action;
 
     public AnchorPointMessage(TileAnchorPoint anchorPoint, TileAnchorPoint.AnchorPointAction action) {
         super();
-        this.anchorPoint = anchorPoint;
+        this.pos = anchorPoint.getBlockPos();
         this.action = action;
     }
 
@@ -32,9 +32,11 @@ public class AnchorPointMessage extends Message {
 
     @Override
     public void handle(Player sender) {
-        if (anchorPoint == null || !(sender.containerMenu instanceof ContainerAnchorPoint container)
-                || !Objects.equals(container.anchorPoint, anchorPoint) || !container.stillValid(sender))
+        if (!(sender.containerMenu instanceof ContainerAnchorPoint container)
+                || !container.anchorPoint.getBlockPos().equals(pos) || !container.stillValid(sender))
             return;
+
+        TileAnchorPoint anchorPoint = container.anchorPoint;
 
         AnchorInstance instance = anchorPoint.getInstance();
         if (action == TileAnchorPoint.AnchorPointAction.SWITCH) {
