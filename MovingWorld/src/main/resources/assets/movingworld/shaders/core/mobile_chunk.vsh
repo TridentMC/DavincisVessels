@@ -21,7 +21,6 @@ layout(location = 2) out vec4 vertexColor;
 layout(location = 3) out vec2 texCoord0;
 
 void main() {
-    // Fog needs the distance from the camera, so the ship's own transform is applied first. It's passed as TextureMat.
     vec3 pos = (TextureMat * vec4(Position, 1.0)).xyz;
     gl_Position = ProjMat * ModelViewMat * vec4(pos, 1.0);
 

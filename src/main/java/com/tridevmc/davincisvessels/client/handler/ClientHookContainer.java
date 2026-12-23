@@ -57,9 +57,6 @@ public class ClientHookContainer {
         }
     }
 
-    /**
-     * Vanilla skips entities when the section containing their origin is hidden, vessels can be visible from much further.
-     */
     @SubscribeEvent
     public void onExtractWorld(ExtractLevelRenderStateEvent event) {
         if (this.tracked.isEmpty()) {

@@ -133,7 +133,7 @@ public abstract class TileMovingMarkingBlock extends BlockEntity implements IMov
                 this.mountedMovingWorld(player, movingWorld, MountStage.PRERIDE);
 
                 AssembleResult result = this.assembleResult;
-                this.assembleResult = this.prevResult = null; // The result shouldn't be saved aboard the moving world.
+                this.assembleResult = this.prevResult = null;
                 EntityMovingWorld entity = result.getEntity(this.level, movingWorld);
                 if (entity != null) {
                     entity.setInfo(this.getInfo());

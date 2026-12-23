@@ -23,7 +23,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.OptionalDouble;
 
-// Hides the fluid inside of a hull the way boats do, with an invisible sheet just above its surface.
 public class WaterMaskRenderer {
     private final Model.Simple sheet;
 
@@ -88,7 +87,6 @@ public class WaterMaskRenderer {
         return strips;
     }
 
-    // The surface stays level while the hull banks, so it can enter and leave a column at different blocks.
     private boolean isSurfaceEnclosed(MobileChunk chunk, RenderMovingWorld.State state, float height, int x, int z) {
         float pitch = state.pitch * Mth.DEG_TO_RAD;
         float tan = Mth.sin(pitch) / Mth.cos(pitch);

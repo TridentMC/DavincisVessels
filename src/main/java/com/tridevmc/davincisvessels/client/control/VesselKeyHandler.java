@@ -17,7 +17,6 @@ public class VesselKeyHandler {
 
     @SubscribeEvent
     public void updateControl(ClientTickEvent.Pre e) {
-        // Clicks have to be consumed every tick so they don't queue up while the player isn't piloting.
         boolean openInventory = this.keybinds.kbVesselInv.consumeClick();
         boolean disassemble = this.keybinds.kbDisassemble.consumeClick();
         boolean align = this.keybinds.kbAlign.consumeClick();

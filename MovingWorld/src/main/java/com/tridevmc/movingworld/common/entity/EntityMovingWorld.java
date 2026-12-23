@@ -99,7 +99,6 @@ public abstract class EntityMovingWorld extends Entity implements IEntityWithCom
         }
 
         this.motionYaw = 0F;
-        // Rotation is rounded to steps of 1.4 degrees otherwise, which makes turns jitter.
         this.setRequiresPrecisePosition(true);
 
         this.layeredBlockVolumeCount = null;
@@ -270,7 +269,7 @@ public abstract class EntityMovingWorld extends Entity implements IEntityWithCom
 
     @Override
     public boolean fudgePositionAfterSizeChange(EntityDimensions previousDimensions) {
-        return false; // Vanilla recenters small entities when they grow, which would drop the blocks out of place.
+        return false;
     }
 
     @Override
@@ -337,7 +336,6 @@ public abstract class EntityMovingWorld extends Entity implements IEntityWithCom
 
     @Override
     public void push(Entity entity) {
-        // Moving worlds barely slow down, being shoved by everyone nearby would send them flying.
         if (entity instanceof EntityMovingWorld) {
             super.push(entity);
         }
@@ -771,7 +769,6 @@ public abstract class EntityMovingWorld extends Entity implements IEntityWithCom
         this.discard();
     }
 
-    // Outside air never spreads downwards, so an open hull keeps its air.
     protected void fillAirBlocks(BlockPos start) {
         Set<BlockPos> set = new HashSet<>();
         Deque<BlockPos> open = new ArrayDeque<>();

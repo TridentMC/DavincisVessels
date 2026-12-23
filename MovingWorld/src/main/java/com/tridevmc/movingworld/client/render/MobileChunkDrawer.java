@@ -102,7 +102,6 @@ public class MobileChunkDrawer {
         drawOpaque(event.getRenderPass(), ChunkSectionLayer.CUTOUT, CUTOUT);
     }
 
-    // Has to come before the water mask, which would hide any glass below the waterline.
     @SubscribeEvent
     public static void onAfterOpaqueFeatures(RenderLevelStageEvent.AfterOpaqueFeatures event) {
         if (!Minecraft.getInstance().gameRenderer.useImprovedTransparency()) {

@@ -519,7 +519,6 @@ public abstract class MobileChunk implements LevelAccessor {
         BlockPos chunkPosition = new BlockPos(pos.getX(), pos.getY(), pos.getZ());
         BlockState blockState = this.getBlockState(pos);
         if (!newTile.getBlockPos().equals(chunkPosition)) {
-            // Block entities can't change position anymore, so they have to be recreated aboard.
             newTile = BlockEntity.loadStatic(chunkPosition, blockState, newTile.saveWithFullMetadata(this.world.registryAccess()), this.world.registryAccess());
             if (newTile == null) return;
         }

@@ -24,7 +24,6 @@ public class BlockDensityDataSerializer implements IConfigObjectSerializer<Block
             try {
                 return new BlockDensityData(BuiltInRegistries.BLOCK.getValue(blockKey), Float.parseFloat(data[1]));
             } catch (NumberFormatException e) {
-                // Reported below with the rest of the invalid entries.
             }
         }
         MovingWorldMod.LOG.warn("Ignoring invalid density entry {}", s);

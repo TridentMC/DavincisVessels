@@ -209,7 +209,7 @@ public class EntityVessel extends EntityMovingWorld implements IElementProvider<
                         driftCooldown = 20 * 6;
                         EntityParachute parachute = new EntityParachute(level(), this, riderDestination);
                         if (hasRoomBelow(parachute) && level().addFreshEntity(parachute)) {
-                            prevRiddenByEntity.setShiftKeyDown(false); // Nobody can mount while sneaking.
+                            prevRiddenByEntity.setShiftKeyDown(false);
                             prevRiddenByEntity.startRiding(parachute);
                         }
                     }
@@ -243,7 +243,6 @@ public class EntityVessel extends EntityMovingWorld implements IElementProvider<
         super.updatePassengerPosition(passenger, riderDestination, flags);
 
         if (passenger != null && Objects.equals(passenger, getControllingPassenger())) {
-            // Rests the pilot on their seat or on the deck.
             boolean seated = DavincisVesselsMod.BLOCK_CONFIG.isSeat(getMobileChunk().getBlockState(getPilotSeat()).getBlock());
             passenger.setPos(passenger.getX(), passenger.getY() - (seated ? 0.3D : 0.63D), passenger.getZ());
         }
@@ -273,7 +272,6 @@ public class EntityVessel extends EntityMovingWorld implements IElementProvider<
         if (!level().isClientSide() || !(entityToUpdate instanceof Player player)) {
             return;
         }
-        // Vessel yaw is counter clockwise.
         float turn = -Mth.wrapDegrees(getYRot() - yRotO);
         if (player.isLocalPlayer()) {
             player.setYRot(player.getYRot() + turn);

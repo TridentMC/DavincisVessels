@@ -89,9 +89,6 @@ public class OrientedBoundingBox {
         return bb.getZsize();
     }
 
-    /**
-     * Tests movement against a set of boxes, anything already overlapping is ignored so it's always possible to move away.
-     */
     public CollisionResult getCollisionResult(List<AABB> other, Vec3 move) {
         double x = this.clampAxis(other, Vec3.ZERO, new Vec3(move.x, 0, 0)) ? 0 : move.x;
         double y = this.clampAxis(other, new Vec3(x, 0, 0), new Vec3(0, move.y, 0)) ? 0 : move.y;

@@ -104,7 +104,6 @@ public class EntitySeat extends Entity {
 
     // Passenger code below.
 
-    // Riders are turned after their own tick, their view would snap instead of following the vessel smoothly otherwise.
     @Override
     protected void positionRider(Entity passenger, MoveFunction moveFunction) {
         super.positionRider(passenger, moveFunction);
