@@ -13,8 +13,6 @@ import com.tridevmc.compound.ui.layout.Alignment;
 import com.tridevmc.compound.ui.scope.ICompositionScope;
 import com.tridevmc.compound.ui.sprite.IScreenSprite;
 import com.tridevmc.davincisvessels.DavincisVesselsMod;
-
-import net.minecraft.client.Minecraft;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
@@ -55,16 +53,12 @@ record VesselPanel(ICompositionScope body) {
                 })));
     }
 
-    static Component text(String key, Object... args) {
-        return Component.translatable("gui.davincisvessels." + key, args);
-    }
-
     void label(Supplier<Component> value) {
         body.e(new Label(value, () -> 0xFF404040, () -> false));
     }
 
     void button(int width, String key, Runnable press) {
-        button(width, new Button(), () -> text(key), press);
+        button(width, new Button(), () -> Component.translatable(key), press);
     }
 
     void button(int width, Button button, Supplier<Component> value, Runnable press) {
@@ -74,10 +68,6 @@ record VesselPanel(ICompositionScope body) {
                     slot.e(new Label(value, () -> button.isEnabled() ? 0xFFFFFFFF : 0xFFA0A0A0)));
             button.addPressListener((mx, my) -> press.run());
         });
-    }
-
-    static void send(CompoundContainerMenu menu, int action) {
-        Minecraft.getInstance().gameMode.handleInventoryButtonClick(menu.containerId, action);
     }
 
     void inventory(CompoundContainerMenu menu, int first) {

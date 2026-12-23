@@ -1,91 +1,203 @@
 package com.tridevmc.davincisvessels.common.content;
 
-import com.tridevmc.davincisvessels.client.gui.ContainerAnchorPoint;
-import com.tridevmc.davincisvessels.client.gui.ContainerEngine;
-import com.tridevmc.davincisvessels.client.gui.ContainerHelm;
-import com.tridevmc.davincisvessels.client.gui.ContainerVessel;
+import com.tridevmc.davincisvessels.DavincisVesselsMod;
+import com.tridevmc.davincisvessels.common.DavincisUIHooks;
+import com.tridevmc.davincisvessels.common.LanguageEntries;
 import com.tridevmc.davincisvessels.common.content.block.BlockAnchorPoint;
 import com.tridevmc.davincisvessels.common.content.block.BlockBalloon;
+import com.tridevmc.davincisvessels.common.content.block.BlockCrate;
 import com.tridevmc.davincisvessels.common.content.block.BlockEngine;
+import com.tridevmc.davincisvessels.common.content.block.BlockGauge;
 import com.tridevmc.davincisvessels.common.content.block.BlockHelm;
 import com.tridevmc.davincisvessels.common.content.block.BlockSeat;
+import com.tridevmc.davincisvessels.common.content.block.BlockSecuredBed;
+import com.tridevmc.davincisvessels.common.content.item.ItemBlockAnchorPoint;
+import com.tridevmc.davincisvessels.common.content.item.ItemSecuredBed;
+import com.tridevmc.davincisvessels.common.entity.EntityParachute;
+import com.tridevmc.davincisvessels.common.entity.EntitySeat;
 import com.tridevmc.davincisvessels.common.entity.EntityVessel;
 import com.tridevmc.davincisvessels.common.tileentity.TileAnchorPoint;
+import com.tridevmc.davincisvessels.common.tileentity.TileCrate;
 import com.tridevmc.davincisvessels.common.tileentity.TileEngine;
+import com.tridevmc.davincisvessels.common.tileentity.TileEntitySecuredBed;
+import com.tridevmc.davincisvessels.common.tileentity.TileGauge;
 import com.tridevmc.davincisvessels.common.tileentity.TileHelm;
-
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
-import net.minecraft.world.flag.FeatureFlags;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.MenuType;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.DyeColor;
-import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.FireBlock;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
-import net.neoforged.bus.api.IEventBus;
-import net.neoforged.neoforge.registries.DeferredRegister;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.neoforge.registries.RegisterEvent;
 
-import java.util.function.Supplier;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.BiFunction;
+import java.util.function.Function;
 
-import static com.tridevmc.davincisvessels.DavincisVesselsMod.MOD_ID;
+public class DavincisVesselsContent {
 
-public final class DavincisVesselsContent {
-    private static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(MOD_ID);
-    private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(MOD_ID);
-    private static final DeferredRegister.Entities ENTITIES = DeferredRegister.createEntities(MOD_ID);
-    public final Supplier<EntityType<EntityVessel>> entityVessel = ENTITIES.registerEntityType("vessel",
-            EntityVessel::new, MobCategory.MISC, b -> b.sized(1, 1).clientTrackingRange(12).updateInterval(2).noSummon().fireImmune());
-    public final Supplier<Block> blockSeat = BLOCKS.registerBlock("seat", BlockSeat::new, p -> p.strength(1).noOcclusion());
-    public final Supplier<Block> blockFloater = BLOCKS.registerSimpleBlock("floater", p -> p.strength(1));
-    public final Supplier<Block> blockBuffer = BLOCKS.registerSimpleBlock("buffer", p -> p.strength(1));
+    public BlockHelm blockHelm;
+    public Block blockFloater;
+    public BlockGauge blockGauge;
+    public BlockGauge blockGaugeExtended;
+    public BlockSeat blockSeat;
+    public Block blockStickyBuffer;
+    public Block blockBuffer;
+    public Block blockEngine;
+    public Block blockCrate;
+    public Block blockAnchorPoint;
+    public Block blockSecuredBed;
+    public List<Block> balloonBlocks;
 
-    private static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, MOD_ID);
-    public final Supplier<MenuType<ContainerHelm>> containerHelm = MENUS.register("helm",
-            () -> new MenuType<>(ContainerHelm::new, FeatureFlags.VANILLA_SET));
-    public final Supplier<MenuType<ContainerVessel>> containerVessel = MENUS.register("ship",
-            () -> new MenuType<>(ContainerVessel::new, FeatureFlags.VANILLA_SET));
-    public final Supplier<MenuType<ContainerAnchorPoint>> containerAnchorPoint = MENUS.register("anchor",
-            () -> new MenuType<>(ContainerAnchorPoint::new, FeatureFlags.VANILLA_SET));
-    public final Supplier<MenuType<ContainerEngine>> containerEngine = MENUS.register("engine",
-            () -> new MenuType<>(ContainerEngine::new, FeatureFlags.VANILLA_SET));
-    public final Supplier<BlockEngine> blockEngine = BLOCKS.registerBlock("engine", BlockEngine::new, p -> p.strength(3));
-    public final Supplier<BedBlock> blockSecuredBed = BLOCKS.registerBlock("secured_bed", p -> new BedBlock(DyeColor.RED, p.noOcclusion().strength(1)));
-    public final Supplier<Block> blockAnchorPoint = BLOCKS.registerBlock("anchor_point", BlockAnchorPoint::new, p -> p.strength(3));
-    public final Supplier<Block> blockCrate = BLOCKS.registerSimpleBlock("crate_wood", p -> p.strength(1).noOcclusion());
-    public final Supplier<Block> blockStickyBuffer = BLOCKS.registerSimpleBlock("sticky_buffer", p -> p.strength(1));
-    public final Supplier<Block> blockGauge = BLOCKS.registerSimpleBlock("gauge", p -> p.strength(1));
-    public final Supplier<Block> blockGaugeExtended = BLOCKS.registerSimpleBlock("gauge_ext", p -> p.strength(1));
-    public final Supplier<BlockHelm> blockHelm = BLOCKS.registerBlock("helm", BlockHelm::new);
+    public Item itemSecuredBed;
 
-    private static final DeferredRegister<BlockEntityType<?>> TILES =
-            DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, MOD_ID);
-    public final Supplier<BlockEntityType<TileEngine>> tileEngine = TILES.register("engine",
-            () -> new BlockEntityType<>(TileEngine::new, blockEngine.get()));
-    public final Supplier<BlockEntityType<TileAnchorPoint>> tileAnchorPoint = TILES.register("anchor_point",
-            () -> new BlockEntityType<>(TileAnchorPoint::new, blockAnchorPoint.get()));
-    public final Supplier<BlockEntityType<TileHelm>> tileHelm = TILES.register("helm",
-            () -> new BlockEntityType<>(TileHelm::new, blockHelm.get()));
+    public MenuType<AbstractContainerMenu> universalContainerType;
 
-    public void register(IEventBus bus) {
-        ITEMS.registerSimpleBlockItem("helm", blockHelm);
-        ITEMS.registerSimpleBlockItem("secured_bed", blockSecuredBed);
-        ITEMS.registerSimpleBlockItem("engine", blockEngine);
-        ITEMS.registerSimpleBlockItem("anchor_point", blockAnchorPoint);
-        ITEMS.registerSimpleBlockItem("crate_wood", blockCrate);
-        ITEMS.registerSimpleBlockItem("sticky_buffer", blockStickyBuffer);
-        ITEMS.registerSimpleBlockItem("gauge", blockGauge);
-        ITEMS.registerSimpleBlockItem("gauge_ext", blockGaugeExtended);
-        ITEMS.registerSimpleBlockItem("floater", blockFloater);
-        ITEMS.registerSimpleBlockItem("seat", blockSeat);
-        ITEMS.registerSimpleBlockItem("buffer", blockBuffer);
-        for (DyeColor color : DyeColor.values())
-            ITEMS.registerSimpleBlockItem(BLOCKS.registerBlock(color.getName() + "_balloon", BlockBalloon::new));
-        BLOCKS.register(bus);
-        TILES.register(bus);
-        MENUS.register(bus);
-        ITEMS.register(bus);
-        ENTITIES.register(bus);
+    public BlockEntityType<TileHelm> tileHelm;
+    public BlockEntityType<TileGauge> tileGauge;
+    public BlockEntityType<TileCrate> tileCrate;
+    public BlockEntityType<TileEngine> tileEngine;
+    public BlockEntityType<TileAnchorPoint> tileAnchorPoint;
+    public BlockEntityType<TileEntitySecuredBed> tileSecuredBed;
+
+    public EntityType<EntityVessel> entityVessel;
+    public EntityType<EntitySeat> entitySeat;
+    public EntityType<EntityParachute> entityParachute;
+
+    public Map<String, Block> registeredBlocks;
+    public Map<String, Item> registeredItems;
+    private Map<String, BiFunction<Block, Item.Properties, Item>> itemBlocksToRegister;
+
+    private void setFireInfo(Block block, int encouragement, int flammability) {
+        FireBlock fire = (FireBlock) Blocks.FIRE;
+        fire.setFlammable(block, encouragement, flammability);
+    }
+
+    @SubscribeEvent
+    public void onRegister(RegisterEvent e) {
+        e.register(Registries.BLOCK, this::onBlockRegister);
+        e.register(Registries.ITEM, this::onItemRegister);
+        e.register(Registries.BLOCK_ENTITY_TYPE, this::onTileRegister);
+        e.register(Registries.ENTITY_TYPE, this::onEntityRegister);
+        e.register(Registries.MENU, registry -> this.universalContainerType = DavincisUIHooks.register(registry));
+        e.register(Registries.CREATIVE_MODE_TAB, registry -> registry.register(id("davincis_tab"), CreativeModeTab.builder()
+                .title(Component.translatable(LanguageEntries.ITEMGROUP_NAME))
+                .icon(() -> new ItemStack(this.blockHelm))
+                .displayItems((parameters, output) -> this.registeredItems.values().forEach(output::accept))
+                .build()));
+    }
+
+    private void onTileRegister(RegisterEvent.RegisterHelper<BlockEntityType<?>> registry) {
+        this.tileHelm = this.registerTileEntity(registry, "helm", TileHelm::new, this.blockHelm);
+        this.tileGauge = this.registerTileEntity(registry, "gauge", TileGauge::new, this.blockGauge, this.blockGaugeExtended);
+        this.tileCrate = this.registerTileEntity(registry, "crate", TileCrate::new, this.blockCrate);
+        this.tileEngine = this.registerTileEntity(registry, "engine", TileEngine::new, this.blockEngine);
+        this.tileAnchorPoint = this.registerTileEntity(registry, "anchor_point", TileAnchorPoint::new, this.blockAnchorPoint);
+        this.tileSecuredBed = this.registerTileEntity(registry, "secured_bed", TileEntitySecuredBed::new, this.blockSecuredBed);
+    }
+
+    private void onEntityRegister(RegisterEvent.RegisterHelper<EntityType<?>> registry) {
+        this.entityVessel = this.registerEntity(registry, "vesselmod", EntityType.Builder.<EntityVessel>of((t, world) -> new EntityVessel(world), MobCategory.MISC)
+                .sized(1, 1).clientTrackingRange(12).updateInterval(2).setShouldReceiveVelocityUpdates(true).fireImmune());
+        // Seats are recreated by the vessel that owns them.
+        this.entitySeat = this.registerEntity(registry, "attachment_seat", EntityType.Builder.<EntitySeat>of((t, world) -> new EntitySeat(world), MobCategory.MISC)
+                .sized(1, 1).clientTrackingRange(12).updateInterval(20).setShouldReceiveVelocityUpdates(false).noSave());
+        this.entityParachute = this.registerEntity(registry, "parachute", EntityType.Builder.<EntityParachute>of((t, world) -> new EntityParachute(world), MobCategory.MISC)
+                .sized(1, 1).clientTrackingRange(12).updateInterval(2).setShouldReceiveVelocityUpdates(true));
+    }
+
+    private void onItemRegister(RegisterEvent.RegisterHelper<Item> registry) {
+        this.registeredItems = new LinkedHashMap<>();
+        this.itemBlocksToRegister.forEach((id, item) -> this.registerItem(registry, id, properties ->
+                item.apply(this.registeredBlocks.get(id), properties.useBlockDescriptionPrefix())));
+        this.itemSecuredBed = this.registerItem(registry, "secured_bed", properties -> new ItemSecuredBed(properties.useBlockDescriptionPrefix()));
+    }
+
+    private void onBlockRegister(RegisterEvent.RegisterHelper<Block> registry) {
+        this.registeredBlocks = new LinkedHashMap<>();
+        this.itemBlocksToRegister = new LinkedHashMap<>();
+
+        this.blockHelm = this.registerBlock(registry, "helm", BlockHelm::new);
+        this.blockFloater = this.registerBlock(registry, "floater", properties -> new Block(properties.sound(SoundType.WOOD).strength(1F, 1F)));
+        this.blockGauge = this.registerBlock(registry, "gauge", BlockGauge::new);
+        this.blockGaugeExtended = this.registerBlock(registry, "gauge_ext", BlockGauge::new);
+        this.blockSeat = this.registerBlock(registry, "seat", BlockSeat::new);
+        this.blockBuffer = this.registerBlock(registry, "buffer", properties -> new Block(properties.sound(SoundType.WOOD).strength(1F, 1F)));
+        this.blockStickyBuffer = this.registerBlock(registry, "sticky_buffer", properties -> new Block(properties.sound(SoundType.WOOD).strength(1F, 1F)));
+        this.blockEngine = this.registerBlock(registry, "engine", properties -> new BlockEngine(1F, properties));
+        this.blockCrate = this.registerBlock(registry, "crate_wood", BlockCrate::new);
+        this.blockAnchorPoint = this.registerBlock(registry, "anchor_point", BlockAnchorPoint::new, ItemBlockAnchorPoint::new);
+        this.blockSecuredBed = this.registerBlock(registry, "secured_bed", BlockSecuredBed::new, null);
+
+        this.balloonBlocks = new ArrayList<>();
+        for (DyeColor colour : DyeColor.values()) {
+            Block balloon = this.registerBlock(registry, colour.getName() + "_balloon", properties -> new BlockBalloon(colour, properties));
+            this.balloonBlocks.add(balloon);
+            this.setFireInfo(balloon, 30, 60);
+        }
+
+        this.setFireInfo(this.blockHelm, 5, 5);
+        this.setFireInfo(this.blockSeat, 30, 30);
+    }
+
+    private static Identifier id(String name) {
+        return Identifier.fromNamespaceAndPath(DavincisVesselsMod.MOD_ID, name);
+    }
+
+    private <T extends Block> T registerBlock(RegisterEvent.RegisterHelper<Block> registry, String id, Function<BlockBehaviour.Properties, T> factory) {
+        return this.registerBlock(registry, id, factory, BlockItem::new);
+    }
+
+    private <T extends Block> T registerBlock(RegisterEvent.RegisterHelper<Block> registry, String id, Function<BlockBehaviour.Properties, T> factory,
+                                              BiFunction<Block, Item.Properties, Item> itemBlock) {
+        ResourceKey<Block> key = ResourceKey.create(Registries.BLOCK, id(id));
+        T block = factory.apply(BlockBehaviour.Properties.of().setId(key));
+        registry.register(key, block);
+        this.registeredBlocks.put(id, block);
+        if (itemBlock != null) {
+            this.itemBlocksToRegister.put(id, itemBlock);
+        }
+        return block;
+    }
+
+    private Item registerItem(RegisterEvent.RegisterHelper<Item> registry, String id, Function<Item.Properties, Item> factory) {
+        ResourceKey<Item> key = ResourceKey.create(Registries.ITEM, id(id));
+        Item item = factory.apply(new Item.Properties().setId(key));
+        registry.register(key, item);
+        this.registeredItems.put(id, item);
+        return item;
+    }
+
+    private <T extends BlockEntity> BlockEntityType<T> registerTileEntity(RegisterEvent.RegisterHelper<BlockEntityType<?>> registry, String id,
+                                                                          BlockEntityType.BlockEntitySupplier<T> tileSupplier, Block... blocks) {
+        BlockEntityType<T> tileType = new BlockEntityType<>(tileSupplier, blocks);
+        registry.register(id(id), tileType);
+        return tileType;
+    }
+
+    private <T extends Entity> EntityType<T> registerEntity(RegisterEvent.RegisterHelper<EntityType<?>> registry, String id, EntityType.Builder<T> builder) {
+        ResourceKey<EntityType<?>> key = ResourceKey.create(Registries.ENTITY_TYPE, id(id));
+        EntityType<T> entityType = builder.noSummon().build(key);
+        registry.register(key, entityType);
+        return entityType;
     }
 }

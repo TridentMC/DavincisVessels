@@ -1,50 +1,53 @@
 package com.tridevmc.davincisvessels.client.control;
 
 import com.tridevmc.davincisvessels.common.entity.EntityVessel;
-import com.tridevmc.davincisvessels.common.network.message.ControlInputMessage;
-import com.tridevmc.davincisvessels.common.network.message.HelmActionMessage;
-
+import com.tridevmc.davincisvessels.common.network.message.OpenGuiMessage;
+import com.tridevmc.movingworld.common.network.MovingWorldClientAction;
 import net.minecraft.client.Minecraft;
-import net.minecraft.util.Mth;
+import net.minecraft.world.entity.player.Player;
+import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 
-import java.util.Objects;
-
-public final class VesselKeyHandler {
+public class VesselKeyHandler {
     private final DavincisKeybinds keybinds;
-    private int vesselId = -1;
-    private int lift;
-    private int look;
-    private boolean braking;
 
-    public VesselKeyHandler(DavincisKeybinds keybinds) {
-        this.keybinds = keybinds;
+    public VesselKeyHandler(DavincisKeybinds cfg) {
+        this.keybinds = cfg;
     }
 
-    public void updateControl(ClientTickEvent.Post event) {
-        var client = Minecraft.getInstance();
-        boolean open = keybinds.kbVesselInv.consumeClick();
-        boolean snap = keybinds.kbAlign.consumeClick();
-        boolean land = keybinds.kbDisassemble.consumeClick();
-        if (Objects.isNull(client.player) || !(client.player.getVehicle() instanceof EntityVessel ship)
-                || !Objects.equals(ship.getFirstPassenger(), client.player)) {
-            vesselId = -1;
+    @SubscribeEvent
+    public void updateControl(ClientTickEvent.Pre e) {
+        // Clicks have to be consumed every tick so they don't queue up while the player isn't piloting.
+        boolean openInventory = this.keybinds.kbVesselInv.consumeClick();
+        boolean disassemble = this.keybinds.kbDisassemble.consumeClick();
+        boolean align = this.keybinds.kbAlign.consumeClick();
+
+        Player player = Minecraft.getInstance().player;
+        if (player == null || !(player.getVehicle() instanceof EntityVessel vessel)) {
             return;
         }
-        boolean active = Objects.isNull(client.gui.screen());
-        int nextLift = active ? Boolean.compare(keybinds.kbUp.isDown(), keybinds.kbDown.isDown()) : 0;
-        boolean nextBrake = active && keybinds.kbBrake.isDown();
-        int nextLook = Math.round(Mth.wrapDegrees(client.player.getYRot() - ship.pose(1).pilotYaw()));
-        if (ship.getId() != vesselId || lift != nextLift || braking != nextBrake || look != nextLook) {
-            look = nextLook;
-            vesselId = ship.getId();
-            lift = nextLift;
-            braking = nextBrake;
-            new ControlInputMessage(vesselId, lift, braking, look).sendToServer();
+        if (openInventory) {
+            new OpenGuiMessage(vessel.getId()).sendToServer();
         }
-        if (!active) return;
-        if (land) new HelmActionMessage(ship.getId(), HelmActionMessage.Action.DOCK).sendToServer();
-        else if (snap) new HelmActionMessage(ship.getId(), HelmActionMessage.Action.ALIGN).sendToServer();
-        else if (open) new HelmActionMessage(ship.getId(), HelmActionMessage.Action.INVENTORY).sendToServer();
+        if (disassemble) {
+            MovingWorldClientAction.DISASSEMBLE.sendToServer(vessel);
+        }
+        if (align) {
+            MovingWorldClientAction.ALIGN.sendToServer(vessel);
+        }
+
+        int c = this.getControlCode();
+        if (c != vessel.getController().getVesselControl()) {
+            vessel.getController().updateControl(vessel, player, c);
+        }
+    }
+
+    public int getControlCode() {
+        if (this.keybinds.kbAlign.isDown()) return 4;
+        if (this.keybinds.kbBrake.isDown()) return 3;
+        int vert = 0;
+        if (this.keybinds.kbUp.isDown()) vert++;
+        if (this.keybinds.kbDown.isDown()) vert--;
+        return vert == 0 ? 0 : vert < 0 ? 1 : 2;
     }
 }

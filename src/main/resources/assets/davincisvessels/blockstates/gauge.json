@@ -1,7 +1,19 @@
 {
-  "variants": {
-    "": {
-      "model": "davincisvessels:block/gauge"
+    "variants": {
+        "facing=north": {
+            "model": "davincisvessels:block/gauge"
+        },
+        "facing=south": {
+            "model": "davincisvessels:block/gauge",
+            "y": 180
+        },
+        "facing=west": {
+            "model": "davincisvessels:block/gauge",
+            "y": 270
+        },
+        "facing=east": {
+            "model": "davincisvessels:block/gauge",
+            "y": 90
+        }
     }
-  }
 }

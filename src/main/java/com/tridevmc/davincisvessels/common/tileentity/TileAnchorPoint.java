@@ -1,130 +1,189 @@
 package com.tridevmc.davincisvessels.common.tileentity;
 
 import com.tridevmc.davincisvessels.DavincisVesselsMod;
-import com.tridevmc.davincisvessels.common.content.block.BlockAnchorPoint;
-import com.tridevmc.movingworld.common.chunk.assembly.ChunkDisassembler;
+import com.tridevmc.davincisvessels.client.gui.ContainerAnchorPoint;
+import com.tridevmc.davincisvessels.common.IElementProvider;
+import com.tridevmc.movingworld.api.IMovingTile;
 import com.tridevmc.movingworld.common.chunk.mobilechunk.MobileChunk;
-
+import com.tridevmc.movingworld.common.entity.EntityMovingWorld;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.UUIDUtil;
-import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.server.level.ServerLevel;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.world.Container;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 
-import java.util.LinkedHashMap;
-import java.util.List;
-import java.util.Map;
-import java.util.Objects;
-import java.util.UUID;
+public class TileAnchorPoint extends BlockEntity implements IMovingTile, Container, IElementProvider<ContainerAnchorPoint> {
 
-public final class TileAnchorPoint extends BlockEntity {
-    private static final String ID = "DockId";
-    private static final String LINKS = "Links";
-    private final Map<UUID, BlockPos> links = new LinkedHashMap<>();
-    private UUID id = UUID.randomUUID();
+    public ItemStack content;
+    public BlockPos chunkPos;
+    private AnchorInstance instance;
+    private EntityMovingWorld activeVessel;
 
     public TileAnchorPoint(BlockPos pos, BlockState state) {
-        super(DavincisVesselsMod.CONTENT.tileAnchorPoint.get(), pos, state);
+        super(DavincisVesselsMod.CONTENT.tileAnchorPoint, pos, state);
+        activeVessel = null;
+        instance = new AnchorInstance();
+        content = ItemStack.EMPTY;
     }
 
-    public void pair(ItemStack anchor) {
-        CustomData.update(DataComponents.CUSTOM_DATA, anchor, tag -> {
-            var partner = new CompoundTag();
-            partner.store("id", UUIDUtil.CODEC, id);
-            partner.store("pos", BlockPos.CODEC, worldPosition);
-            tag.put("Partner", partner);
-            tag.putBoolean("ShipAnchor", !ship());
-        });
-    }
-
-    public void place(ItemStack anchor) {
-        var tag = anchor.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
-        var partner = tag.getCompoundOrEmpty("Partner");
-        var partnerId = partner.read("id", UUIDUtil.CODEC);
-        var pos = partner.read("pos", BlockPos.CODEC);
-        if (partnerId.isEmpty() || pos.isEmpty()) return;
-        boolean ship = tag.getBooleanOr("ShipAnchor", true);
-        level.setBlockAndUpdate(worldPosition, getBlockState().setValue(BlockAnchorPoint.SHIP, ship));
-        links.put(partnerId.get(), pos.get());
-        setChanged();
-        reconnect();
-    }
-
-    public boolean ship() {
-        return getBlockState().getValue(BlockAnchorPoint.SHIP);
-    }
-
-    public List<BlockPos> positions() {
-        return List.copyOf(links.values());
-    }
-
-    public void reconnect() {
-        for (var link : links.entrySet()) {
-            if (level.hasChunkAt(link.getValue()) && level.getBlockEntity(link.getValue()) instanceof TileAnchorPoint other
-                    && Objects.equals(other.id, link.getKey()) && other.ship() != ship()) {
-                other.links.put(id, worldPosition);
-                other.setChanged();
-            }
-        }
-    }
-
-    public void switchType() {
-        for (var link : links.entrySet()) {
-            if (level.hasChunkAt(link.getValue()) && level.getBlockEntity(link.getValue()) instanceof TileAnchorPoint other
-                    && Objects.equals(other.id, link.getKey())) {
-                other.links.remove(id);
-                other.setChanged();
-            }
-        }
-        links.clear();
-        id = UUID.randomUUID();
-        level.setBlockAndUpdate(worldPosition, getBlockState().cycle(BlockAnchorPoint.SHIP));
-        setChanged();
-    }
-
-    public static BlockPos landing(ServerLevel level, BlockPos origin, MobileChunk aligned) {
-        for (var part : aligned.parts()) {
-            if (!part.state.is(DavincisVesselsMod.CONTENT.blockAnchorPoint.get()) || !part.state.getValue(BlockAnchorPoint.SHIP)) continue;
-            var data = part.data.orElseThrow();
-            var aboard = origin.offset(part.pos);
-            for (var link : data.getListOrEmpty(LINKS)) {
-                var tag = link.asCompound().orElseThrow();
-                var pos = tag.read("pos", BlockPos.CODEC).orElseThrow();
-                if (aboard.distManhattan(pos) > 12 || !level.hasChunkAt(pos)) continue;
-                if (!(level.getBlockEntity(pos) instanceof TileAnchorPoint dock) || dock.ship()
-                        || !Objects.equals(dock.id, tag.read("id", UUIDUtil.CODEC).orElseThrow())) continue;
-                var candidate = pos.above().subtract(part.pos);
-                if (ChunkDisassembler.canDisassemble(level, candidate, aligned)) return candidate;
-            }
-        }
-        return origin;
+    public static boolean isItemAnchor(ItemStack itemstack) {
+        return itemstack.is(DavincisVesselsMod.CONTENT.blockAnchorPoint.asItem());
     }
 
     @Override
-    protected void loadAdditional(ValueInput input) {
-        super.loadAdditional(input);
-        id = input.read(ID, UUIDUtil.CODEC).orElseGet(UUID::randomUUID);
-        links.clear();
-        for (var link : input.childrenListOrEmpty(LINKS)) {
-            links.put(link.read("id", UUIDUtil.CODEC).orElseThrow(), link.read("pos", BlockPos.CODEC).orElseThrow());
+    public ClientboundBlockEntityDataPacket getUpdatePacket() {
+        return ClientboundBlockEntityDataPacket.create(this);
+    }
+
+    @Override
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        return this.saveCustomOnly(registries);
+    }
+
+    @Override
+    protected void loadAdditional(ValueInput tag) {
+        super.loadAdditional(tag);
+        tag.read("INSTANCE", CompoundTag.CODEC).ifPresent(instanceCompound -> {
+            instance = new AnchorInstance();
+            instance.deserializeNBT(instanceCompound);
+        });
+        content = tag.read("item", ItemStack.CODEC).orElse(ItemStack.EMPTY);
+    }
+
+    @Override
+    protected void saveAdditional(ValueOutput tag) {
+        super.saveAdditional(tag);
+        tag.store("INSTANCE", CompoundTag.CODEC, instance.serializeNBT());
+        if (!content.isEmpty()) {
+            tag.store("item", ItemStack.CODEC, content);
         }
     }
 
     @Override
-    protected void saveAdditional(ValueOutput output) {
-        super.saveAdditional(output);
-        output.store(ID, UUIDUtil.CODEC, id);
-        var list = output.childrenList(LINKS);
-        links.forEach((key, pos) -> {
-            var link = list.addChild();
-            link.store("id", UUIDUtil.CODEC, key);
-            link.store("pos", BlockPos.CODEC, pos);
-        });
+    public void setParentMovingWorld(EntityMovingWorld movingWorld, BlockPos chunkPos) {
+        this.chunkPos = chunkPos;
+        activeVessel = movingWorld;
+    }
+
+    @Override
+    public EntityMovingWorld getParentMovingWorld() {
+        return activeVessel;
+    }
+
+    @Override
+    public void setParentMovingWorld(EntityMovingWorld entityMovingWorld) {
+        setParentMovingWorld(entityMovingWorld, BlockPos.ZERO);
+    }
+
+    public AnchorInstance getInstance() {
+        return instance;
+    }
+
+    public void setInstance(AnchorInstance instance) {
+        this.instance = instance;
+        this.instance.setChanged(true);
+    }
+
+    @Override
+    public BlockPos getChunkPos() {
+        return chunkPos;
+    }
+
+    @Override
+    public void setChunkPos(BlockPos chunkPos) {
+        this.chunkPos = chunkPos;
+    }
+
+    @Override
+    public void tick(MobileChunk mobileChunk) {
+    }
+
+    @Override
+    public String toString() {
+        return String.format("TileAnchorPoint at %s with state {%s} and INSTANCE {%s}", worldPosition, getBlockState(), instance);
+    }
+
+    @Override
+    public int getContainerSize() {
+        return 1;
+    }
+
+    @Override
+    public boolean isEmpty() {
+        return content.isEmpty();
+    }
+
+    @Override
+    public ItemStack getItem(int index) {
+        return content;
+    }
+
+    @Override
+    public ItemStack removeItem(int index, int count) {
+        ItemStack splitResult = content.split(count);
+        this.setChanged();
+        return splitResult;
+    }
+
+    /**
+     * Removes a stack from the given slot and returns it.
+     */
+    @Override
+    public ItemStack removeItemNoUpdate(int index) {
+        ItemStack removeResult = content;
+        content = ItemStack.EMPTY;
+        return removeResult;
+    }
+
+    @Override
+    public void setItem(int index, ItemStack stack) {
+        this.content = stack;
+        stack.limitSize(this.getMaxStackSize());
+        this.setChanged();
+    }
+
+    @Override
+    public int getMaxStackSize() {
+        return 1;
+    }
+
+    @Override
+    public boolean stillValid(Player player) {
+        return Container.stillValidBlockEntity(this, player);
+    }
+
+    @Override
+    public boolean canPlaceItem(int index, ItemStack stack) {
+        return isItemAnchor(stack);
+    }
+
+    @Override
+    public void clearContent() {
+        content = ItemStack.EMPTY;
+    }
+
+    public void tick() {
+        if (instance.hasChanged()) {
+            instance.setChanged(false);
+            this.setChanged();
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
+        }
+    }
+
+    @Override
+    public ContainerAnchorPoint createMenu(int window, Inventory playerInv, Player player) {
+        return new ContainerAnchorPoint(window, this, player);
+    }
+
+    public enum AnchorPointAction {
+        LINK, SWITCH
     }
 }

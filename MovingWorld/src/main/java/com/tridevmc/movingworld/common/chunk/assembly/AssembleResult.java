@@ -169,7 +169,7 @@ public class AssembleResult {
                 setAirState2.add(lb);
 
                 entityMovingWorld.getMobileChunk().setBlockEntity(iPos, tileentity);
-                if (lb.tile != null && movingWorldMarkingBlock.tile != null && lb.pos.equals(movingWorldMarkingBlock.pos)) {
+                if (tileentity != null && lb.pos.equals(movingWorldMarkingBlock.pos)) {
                     entityMovingWorld.getMobileChunk().marker = new LocatedBlock(lb.state, entityMovingWorld.getMobileChunk().getBlockEntity(iPos), iPos);
                 }
             }
@@ -266,6 +266,9 @@ public class AssembleResult {
 
     public ByteBuf toByteBuf(ByteBuf buf) {
         buf.writeByte(getType().toByte());
+        if (getType() == ResultType.RESULT_NONE) {
+            return buf;
+        }
         buf.writeInt(getBlockCount());
         buf.writeInt(getTileEntityCount());
         buf.writeFloat(getMass());

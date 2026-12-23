@@ -1,7 +1,18 @@
 {
-  "variants": {
-    "": {
-      "model": "davincisvessels:block/crate_wood"
+    "variants": {
+        "axis=z,powered=false": {
+            "model": "davincisvessels:block/crate_wood",
+            "y": 90
+        },
+        "axis=x,powered=false": {
+            "model": "davincisvessels:block/crate_wood"
+        },
+        "axis=z,powered=true": {
+            "model": "davincisvessels:block/crate_wood",
+            "y": 90
+        },
+        "axis=x,powered=true": {
+            "model": "davincisvessels:block/crate_wood"
+        }
     }
-  }
 }

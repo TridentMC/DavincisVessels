@@ -28,6 +28,7 @@ public class RenderMovingWorld extends EntityRenderer<EntityMovingWorld, RenderM
     @Override
     public void extractRenderState(EntityMovingWorld entity, State state, float partialTicks) {
         super.extractRenderState(entity, state, partialTicks);
+        state.entityId = entity.getId();
         state.pitch = entity.getXRot(partialTicks);
         state.yaw = entity.getYRot(partialTicks);
         state.rx = entity.frontDirection.get2DDataValue() == 1 ? -1f : entity.frontDirection.get2DDataValue() == 3 ? 1f : 0f;
@@ -73,6 +74,7 @@ public class RenderMovingWorld extends EntityRenderer<EntityMovingWorld, RenderM
     }
 
     public static class State extends EntityRenderState {
+        public int entityId;
         public float pitch, yaw, rx, rz, fx, fz;
         public int minY;
         List<MovingBlockRenderState> blocks = List.of();

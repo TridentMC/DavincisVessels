@@ -242,7 +242,7 @@ public class ChunkDisassembler {
             blockState = world.getBlockState(pos);
             tileentity = world.getBlockEntity(pos);
 
-            LocatedBlock lb = new LocatedBlock(blockState, tileentity, pos);
+            LocatedBlock lb = new LocatedBlock(blockState, tileentity, pos, locatedBlock.posNoOffset);
             assemblyInteractor.blockDisassembled(lb);
             DisassembleBlockEvent event = new DisassembleBlockEvent(this.movingWorld, lb);
             NeoForge.EVENT_BUS.post(event);

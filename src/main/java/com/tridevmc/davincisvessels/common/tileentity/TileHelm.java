@@ -1,74 +1,162 @@
 package com.tridevmc.davincisvessels.common.tileentity;
 
 import com.tridevmc.davincisvessels.DavincisVesselsMod;
+import com.tridevmc.davincisvessels.client.gui.ContainerHelm;
+import com.tridevmc.davincisvessels.common.IElementProvider;
 import com.tridevmc.davincisvessels.common.entity.EntityVessel;
 import com.tridevmc.davincisvessels.common.entity.VesselAssemblyInteractor;
+import com.tridevmc.davincisvessels.common.network.message.AssembleResultMessage;
+import com.tridevmc.movingworld.common.chunk.MovingWorldAssemblyInteractor;
 import com.tridevmc.movingworld.common.chunk.assembly.AssembleResult;
-import com.tridevmc.movingworld.common.chunk.assembly.ChunkAssembler;
 import com.tridevmc.movingworld.common.chunk.mobilechunk.MobileChunk;
-
+import com.tridevmc.movingworld.common.entity.EntityMovingWorld;
+import com.tridevmc.movingworld.common.entity.MovingWorldInfo;
+import com.tridevmc.movingworld.common.tile.TileMovingMarkingBlock;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.chat.Component;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.minecraft.world.level.storage.ValueInput;
-import net.minecraft.world.level.storage.ValueOutput;
 
-public final class TileHelm extends BlockEntity {
-    public static final String NAME = "VesselName";
-    private String name = "";
+public class TileHelm extends TileMovingMarkingBlock implements IElementProvider<ContainerHelm> {
+
+    public boolean submerge;
+    private VesselAssemblyInteractor interactor;
+    private EntityVessel activeVessel;
+    private MovingWorldInfo info;
+    private BlockPos chunkPos;
 
     public TileHelm(BlockPos pos, BlockState state) {
-        super(DavincisVesselsMod.CONTENT.tileHelm.get(), pos, state);
+        super(DavincisVesselsMod.CONTENT.tileHelm, pos, state);
+        activeVessel = null;
     }
 
-    public AssembleResult assembleMovingWorld() {
-        ChunkAssembler assembler = new ChunkAssembler(level, worldPosition, MobileChunk.LIMIT);
-        return assembler.doAssemble(new VesselAssemblyInteractor());
+    @Override
+    public void assembledMovingWorld(Player player, boolean returnVal) {
+        sendAssembleResult(player, false);
+        sendAssembleResult(player, true);
     }
 
-    public boolean mountMovingWorld(ServerPlayer pilot, AssembleResult result) {
-        var server = pilot.level();
-        var pos = worldPosition;
-        var aft = pos.relative(getBlockState().getValue(BlockStateProperties.HORIZONTAL_FACING));
-        var seat = server.getBlockState(aft);
-        if ((!seat.is(DavincisVesselsMod.CONTENT.blockSeat.get()) && !seat.getCollisionShape(server, aft).isEmpty())
-                || !server.getBlockState(aft.above()).getCollisionShape(server, aft.above()).isEmpty()) return false;
-        var vessel = new EntityVessel(DavincisVesselsMod.CONTENT.entityVessel.get(), server);
-        if (!name.isBlank()) vessel.setCustomName(Component.literal(name));
-        vessel.setPos(pos.getX() + .5, pos.getY(), pos.getZ() + .5);
-        var hull = result.getMobileChunk(server);
-        vessel.setMobileChunk(hull);
-        if (!server.addFreshEntity(vessel)) return false;
-        if (!result.setWorldBlocksToAir(server, hull)) {
-            vessel.discard();
-            return false;
+    @Override
+    public void setParentMovingWorld(EntityMovingWorld movingWorld, BlockPos chunkPos) {
+        this.chunkPos = chunkPos;
+        activeVessel = (EntityVessel) movingWorld;
+    }
+
+    @Override
+    public EntityVessel getParentMovingWorld() {
+        return activeVessel;
+    }
+
+    @Override
+    public void setParentMovingWorld(EntityMovingWorld entityMovingWorld) {
+        setParentMovingWorld(entityMovingWorld, BlockPos.ZERO);
+    }
+
+    @Override
+    public BlockPos getChunkPos() {
+        return chunkPos;
+    }
+
+    @Override
+    public void setChunkPos(BlockPos chunkPos) {
+        this.chunkPos = chunkPos;
+    }
+
+    @Override
+    public void tick(MobileChunk mobileChunk) {
+        // No implementation
+    }
+
+    @Override
+    public MovingWorldAssemblyInteractor getInteractor() {
+        if (interactor == null) {
+            interactor = new VesselAssemblyInteractor();
         }
-        pilot.startRiding(vessel);
-        vessel.loadCrates(server);
-        return true;
+        return interactor;
     }
 
     @Override
-    protected void loadAdditional(ValueInput input) {
-        super.loadAdditional(input);
-        name = input.getStringOr(NAME, "");
+    public void setInteractor(MovingWorldAssemblyInteractor interactor) {
+        this.interactor = (VesselAssemblyInteractor) interactor;
     }
 
     @Override
-    protected void saveAdditional(ValueOutput output) {
-        super.saveAdditional(output);
-        output.putString(NAME, name);
+    public MovingWorldInfo getInfo() {
+        if (this.info == null)
+            this.info = new MovingWorldInfo();
+        return info;
     }
 
-    public void rename(String value) {
-        name = value;
-        setChanged();
+    @Override
+    public void setInfo(MovingWorldInfo info) {
+        this.info = info;
     }
 
-    public String name() {
-        return name;
+    @Override
+    public int getMaxBlocks() {
+        return DavincisVesselsMod.CONFIG.maxVesselChunkBlocks;
+    }
+
+    @Override
+    public EntityMovingWorld getMovingWorld(Level worldObj) {
+        return new EntityVessel(worldObj);
+    }
+
+    @Override
+    public void mountedMovingWorld(Player player, EntityMovingWorld movingWorld, MountStage stage) {
+        if (stage == MountStage.PREMSG) {
+            sendAssembleResult(player, false);
+        }
+    }
+
+    @Override
+    public void undoCompilation(Player player) {
+        super.undoCompilation(player);
+        sendAssembleResult(player, false);
+        sendAssembleResult(player, true);
+    }
+
+    @Override
+    public MovingWorldAssemblyInteractor getNewAssemblyInteractor() {
+        return new VesselAssemblyInteractor();
+    }
+
+    public void sendAssembleResult(Player player, boolean sendPrev) {
+        if (!level.isClientSide()) {
+            AssembleResult res;
+            if (sendPrev) {
+                res = getPrevAssembleResult();
+            } else {
+                res = getAssembleResult();
+            }
+
+            if (res == null) {
+                res = new AssembleResult(AssembleResult.ResultType.RESULT_NONE, null);
+                res.assemblyInteractor = this.getNewAssemblyInteractor();
+            }
+
+            new AssembleResultMessage(this, res, sendPrev).sendToAllTracking(this);
+        }
+    }
+
+    @Override
+    public CompoundTag write(CompoundTag tag) {
+        tag = super.write(tag);
+        tag.putBoolean("submergeVesselOnAssemble", submerge);
+        return tag;
+    }
+
+    @Override
+    public void read(CompoundTag tag) {
+        super.read(tag);
+        submerge = tag.getBooleanOr("submergeVesselOnAssemble", false);
+    }
+
+    @Override
+    public AbstractContainerMenu createMenu(int window, Inventory playerInventory, Player player) {
+        return new ContainerHelm(window, this, player);
     }
 }

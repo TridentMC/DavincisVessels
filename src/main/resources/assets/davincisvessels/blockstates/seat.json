@@ -1,20 +1,25 @@
 {
-  "variants": {
-    "facing=north": {
-      "model": "davincisvessels:block/seat",
-      "y": 0
-    },
-    "facing=east": {
-      "model": "davincisvessels:block/seat",
-      "y": 90
-    },
-    "facing=south": {
-      "model": "davincisvessels:block/seat",
-      "y": 180
-    },
-    "facing=west": {
-      "model": "davincisvessels:block/seat",
-      "y": 270
+    "variants": {
+        "facing=north": {
+            "model": "davincisvessels:block/seat"
+        },
+        "facing=south": {
+            "model": "davincisvessels:block/seat",
+            "y": 180
+        },
+        "facing=west": {
+            "model": "davincisvessels:block/seat",
+            "y": 270
+        },
+        "facing=east": {
+            "model": "davincisvessels:block/seat",
+            "y": 90
+        },
+        "facing=up": {
+            "model": "davincisvessels:block/seat"
+        },
+        "facing=down": {
+            "model": "davincisvessels:block/seat"
+        }
     }
-  }
 }

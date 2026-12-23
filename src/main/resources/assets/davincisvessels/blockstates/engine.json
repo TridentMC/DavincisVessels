@@ -1,7 +1,19 @@
 {
-  "variants": {
-    "": {
-      "model": "davincisvessels:block/engine"
+    "variants": {
+        "facing=north": {
+            "model": "davincisvessels:block/engine"
+        },
+        "facing=south": {
+            "model": "davincisvessels:block/engine",
+            "y": 180
+        },
+        "facing=west": {
+            "model": "davincisvessels:block/engine",
+            "y": 270
+        },
+        "facing=east": {
+            "model": "davincisvessels:block/engine",
+            "y": 90
+        }
     }
-  }
 }

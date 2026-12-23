@@ -1,10 +1,15 @@
 package com.tridevmc.davincisvessels.client.handler;
 
-import com.tridevmc.davincisvessels.client.render.RenderVessel;
 import com.tridevmc.davincisvessels.common.entity.EntityVessel;
-
+import com.tridevmc.movingworld.client.render.RenderMovingWorld;
+import com.tridevmc.movingworld.common.chunk.mobilechunk.MobileChunk;
 import net.minecraft.client.Minecraft;
-import net.neoforged.bus.api.IEventBus;
+import net.minecraft.client.renderer.entity.EntityRenderDispatcher;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.neoforge.client.event.CalculateDetachedCameraDistanceEvent;
 import net.neoforged.neoforge.client.event.ExtractLevelRenderStateEvent;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
@@ -13,56 +18,71 @@ import net.neoforged.neoforge.event.level.LevelEvent;
 
 import java.util.HashSet;
 import java.util.Objects;
+import java.util.Set;
 
-public final class ClientHookContainer {
-    private final HashSet<EntityVessel> tracked = new HashSet<>();
-    private final HashSet<Integer> extracted = new HashSet<>();
+public class ClientHookContainer {
+    private final Set<EntityVessel> tracked = new HashSet<>();
 
-    public void register(IEventBus bus) {
-        bus.addListener(this::join);
-        bus.addListener(this::leave);
-        bus.addListener(this::unload);
-        bus.addListener(this::extract);
-        bus.addListener(this::cameraDistance);
-    }
-
-    private void join(EntityJoinLevelEvent event) {
-        if (event.getLevel().isClientSide() && event.getEntity() instanceof EntityVessel ship) tracked.add(ship);
-    }
-
-    private void leave(EntityLeaveLevelEvent event) {
-        if (event.getLevel().isClientSide() && event.getEntity() instanceof EntityVessel ship) tracked.remove(ship);
-    }
-
-    private void unload(LevelEvent.Unload event) {
-        if (event.getLevel().isClientSide()) tracked.removeIf(ship -> Objects.equals(ship.level(), event.getLevel()));
-    }
-
-    private void cameraDistance(CalculateDetachedCameraDistanceEvent event) {
-        var rider = event.getCamera().entity();
-        if (Objects.isNull(rider) || !(rider.getVehicle() instanceof EntityVessel ship)) return;
-        var dispatcher = Minecraft.getInstance().getEntityRenderDispatcher();
-        if (dispatcher.getRenderer(ship) instanceof RenderVessel renderer) {
-            event.setDistance(Math.max(event.getDistance(), renderer.cameraDistance(ship)));
+    @SubscribeEvent
+    public void onEntitySpawn(EntityJoinLevelEvent event) {
+        if (event.getLevel().isClientSide() && event.getEntity() instanceof EntityVessel vessel) {
+            this.tracked.add(vessel);
         }
     }
 
-    private void extract(ExtractLevelRenderStateEvent event) {
-        if (tracked.isEmpty()) return;
-        var states = event.getRenderState().entityRenderStates;
-        extracted.clear();
-        for (var state : states) {
-            if (state instanceof RenderVessel.State hull) extracted.add(hull.vesselId);
+    @SubscribeEvent
+    public void onEntityLeave(EntityLeaveLevelEvent event) {
+        if (event.getLevel().isClientSide() && event.getEntity() instanceof EntityVessel vessel) {
+            this.tracked.remove(vessel);
         }
-        // Vanilla also rejects entities when the section containing their origin is hidden.
-        var dispatcher = Minecraft.getInstance().getEntityRenderDispatcher();
-        var camera = event.getCamera().position();
-        for (var ship : tracked) {
-            if (!Objects.equals(ship.level(), event.getLevel()) || ship.isRemoved() || extracted.contains(ship.getId())) continue;
-            float partial = event.getDeltaTracker().getGameTimeDeltaPartialTick(
-                    !event.getLevel().tickRateManager().isEntityFrozen(ship));
-            if (dispatcher.shouldRender(ship, event.getFrustum(), camera.x, camera.y, camera.z, partial)) {
-                states.add(dispatcher.extractEntity(ship, partial));
+    }
+
+    @SubscribeEvent
+    public void onWorldUnload(LevelEvent.Unload event) {
+        if (event.getLevel().isClientSide()) {
+            this.tracked.removeIf(vessel -> Objects.equals(vessel.level(), event.getLevel()));
+        }
+    }
+
+    @SubscribeEvent
+    public void onCameraDistance(CalculateDetachedCameraDistanceEvent event) {
+        Entity rider = event.getCamera().entity();
+        if (rider != null && rider.getVehicle() instanceof EntityVessel vessel) {
+            MobileChunk chunk = vessel.getMobileChunk();
+            BlockPos seat = vessel.riderDestination;
+            int reach = Math.max(Math.max(seat.getX() - chunk.minX(), chunk.maxX() - seat.getX()),
+                    Math.max(seat.getZ() - chunk.minZ(), chunk.maxZ() - seat.getZ()));
+            event.setDistance(Math.max(event.getDistance(),
+                    Math.max(reach + 3F, (chunk.maxY() - chunk.minY()) * 1.35F)));
+        }
+    }
+
+    /**
+     * Vanilla skips entities when the section containing their origin is hidden, vessels can be visible from much further.
+     */
+    @SubscribeEvent
+    public void onExtractWorld(ExtractLevelRenderStateEvent event) {
+        if (this.tracked.isEmpty()) {
+            return;
+        }
+
+        Set<Integer> extracted = new HashSet<>();
+        for (EntityRenderState state : event.getRenderState().entityRenderStates) {
+            if (state instanceof RenderMovingWorld.State movingWorldState) {
+                extracted.add(movingWorldState.entityId);
+            }
+        }
+
+        EntityRenderDispatcher dispatcher = Minecraft.getInstance().getEntityRenderDispatcher();
+        Vec3 camera = event.getCamera().position();
+        for (EntityVessel vessel : this.tracked) {
+            if (!Objects.equals(vessel.level(), event.getLevel()) || vessel.isRemoved() || extracted.contains(vessel.getId())) {
+                continue;
+            }
+            float partialTicks = event.getDeltaTracker().getGameTimeDeltaPartialTick(
+                    !event.getLevel().tickRateManager().isEntityFrozen(vessel));
+            if (dispatcher.shouldRender(vessel, event.getFrustum(), camera.x, camera.y, camera.z, partialTicks)) {
+                event.getRenderState().entityRenderStates.add(dispatcher.extractEntity(vessel, partialTicks));
             }
         }
     }

@@ -3,30 +3,41 @@ package com.tridevmc.davincisvessels.common.network.message;
 import com.tridevmc.compound.network.message.Message;
 import com.tridevmc.compound.network.message.RegisteredMessage;
 import com.tridevmc.davincisvessels.client.gui.ContainerHelm;
-import com.tridevmc.davincisvessels.DavincisVesselsMod;
-
-import net.minecraft.server.level.ServerPlayer;
+import com.tridevmc.davincisvessels.common.tileentity.TileHelm;
+import net.minecraft.util.StringUtil;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.block.Block;
 import net.neoforged.fml.LogicalSide;
 
-@RegisteredMessage(destination = LogicalSide.SERVER, channel = DavincisVesselsMod.MOD_ID)
-public final class RenameVesselMessage extends Message {
-    public int menuId;
-    public String name = "";
+import java.util.Objects;
 
-    public RenameVesselMessage() {}
+/**
+ * Created by darkevilmac on 2/2/2017.
+ */
+@RegisteredMessage(channel = "davincisvessels", destination = LogicalSide.SERVER)
+public class RenameVesselMessage extends Message {
 
-    public RenameVesselMessage(int menuId, String name) {
-        this.menuId = menuId;
-        this.name = name;
+    public TileHelm helm;
+    public String newVesselName;
+
+    public RenameVesselMessage(TileHelm helm, String newVesselName) {
+        super();
+        this.newVesselName = newVesselName;
+        this.helm = helm;
+    }
+
+    public RenameVesselMessage() {
+        super();
     }
 
     @Override
-    public void handle(Player player) {
-        if (player instanceof ServerPlayer pilot && pilot.containerMenu instanceof ContainerHelm menu
-                && menu.containerId == menuId && !name.isBlank() && name.length() <= 32
-                && name.codePoints().noneMatch(Character::isISOControl)) {
-            menu.rename(pilot, name.strip());
-        }
+    public void handle(Player sender) {
+        if (helm == null || !(sender.containerMenu instanceof ContainerHelm container)
+                || !Objects.equals(container.helm, helm) || !container.stillValid(sender))
+            return;
+
+        helm.getInfo().setName(StringUtil.truncateStringIfNecessary(newVesselName, 127, false));
+        helm.setChanged();
+        helm.getLevel().sendBlockUpdated(helm.getBlockPos(), helm.getBlockState(), helm.getBlockState(), Block.UPDATE_CLIENTS);
     }
 }

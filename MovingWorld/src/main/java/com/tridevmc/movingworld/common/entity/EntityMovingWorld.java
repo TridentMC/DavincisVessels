@@ -35,6 +35,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityDimensions;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.InterpolationHandler;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MoverType;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.player.Player;
@@ -216,7 +217,7 @@ public abstract class EntityMovingWorld extends Entity implements IEntityWithCom
 
     @Override
     public InteractionResult interact(Player player, InteractionHand hand, Vec3 vec) {
-        return this.getHandler().interactAt(player, vec, hand);
+        return this.getHandler().interact(player, hand) ? InteractionResult.SUCCESS : InteractionResult.PASS;
     }
 
     @Override
@@ -642,6 +643,11 @@ public abstract class EntityMovingWorld extends Entity implements IEntityWithCom
         return true;
     }
 
+    @Override
+    public Vec3 getDismountLocationForPassenger(LivingEntity passenger) {
+        return passenger.position();
+    }
+
     public double getMountedYOffset() {
         return 0.5D;
     }
@@ -741,6 +747,7 @@ public abstract class EntityMovingWorld extends Entity implements IEntityWithCom
                 }
             }
         }
+        this.discard();
     }
 
     protected void fillAirBlocks(Set<BlockPos> set, BlockPos pos) {

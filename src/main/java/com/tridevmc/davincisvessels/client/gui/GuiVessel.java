@@ -4,65 +4,68 @@ import com.tridevmc.compound.ui.element.Button;
 import com.tridevmc.compound.ui.element.Tooltip;
 import com.tridevmc.compound.ui.scope.ICompositionScope;
 import com.tridevmc.compound.ui.screen.ComposedUIContainer;
+import com.tridevmc.compound.ui.sprite.IScreenSprite;
+import com.tridevmc.davincisvessels.common.LanguageEntries;
 import com.tridevmc.davincisvessels.common.entity.EntityVessel;
-import com.tridevmc.davincisvessels.common.network.message.HelmActionMessage;
-
+import com.tridevmc.davincisvessels.common.network.message.RequestSubmerseMessage;
+import com.tridevmc.movingworld.common.network.MovingWorldClientAction;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 
-import java.util.Objects;
+public class GuiVessel extends ComposedUIContainer<ContainerVessel> {
+    public final EntityVessel vessel;
 
-import static com.tridevmc.davincisvessels.client.gui.VesselPanel.text;
+    private final Button btnDisassemble = new Button(false);
 
-public final class GuiVessel extends ComposedUIContainer<ContainerVessel> {
-    private final Button disassemble = new Button(false);
-
-    public GuiVessel(ContainerVessel menu, Inventory inventory, Component title) {
-        super(menu, inventory, title);
+    public GuiVessel(ContainerVessel container, Inventory inventory, Component title) {
+        super(container, inventory, title);
+        this.vessel = container.vessel;
     }
 
     @Override
     public void containerTick() {
         super.containerTick();
-        disassemble.setEnabled(getMenu().canDisassemble());
+        if (vessel.tickCount % 5 == 0) {
+            btnDisassemble.setEnabled(vessel.getDisassembler().canDisassemble(vessel.getAssemblyInteractor()));
+        }
     }
 
     @Override
     protected void compose(ICompositionScope scope) {
-        if (!(Minecraft.getInstance().player.getVehicle() instanceof EntityVessel ship)) return;
         VesselPanel.open(scope, frame -> {
             frame.panel(ui -> {
-                var font = Minecraft.getInstance().font;
-                var title = getTitle().getString();
-                ui.label(() -> font.width(title) <= 160 ? getTitle()
-                        : Component.literal(font.plainSubstrByWidth(title, 150) + "..."));
-                ui.button(100, disassemble, () -> text("vesselinv.decompile"), () -> send(ship, HelmActionMessage.Action.DOCK));
-                ui.button(100, "vesselinv.align", () -> send(ship, HelmActionMessage.Action.ALIGN));
+                Font font = Minecraft.getInstance().font;
+                String title = Component.translatable(LanguageEntries.GUI_VESSELINV_TITLE).getString() + " - " + vessel.getInfo().getName();
+                ui.label(() -> Component.literal(font.width(title) <= 160 ? title : font.plainSubstrByWidth(title, 150) + "..."));
+                ui.button(100, btnDisassemble, () -> Component.translatable(LanguageEntries.GUI_VESSELINV_DECOMPILE), () -> {
+                    MovingWorldClientAction.DISASSEMBLE.sendToServer(vessel);
+                    onClose();
+                });
+                ui.button(100, LanguageEntries.GUI_VESSELINV_ALIGN, () -> MovingWorldClientAction.ALIGN.sendToServer(vessel));
                 ui.inventory(getMenu(), 0);
             });
-            if (ship.canSubmerge()) submersion(frame, ship);
+            if (vessel.canSubmerge()) {
+                submersible(frame);
+            }
         });
     }
 
-    private void submersion(VesselPanel ui, EntityVessel ship) {
-        var toggle = new Button();
-        var up = VesselPanel.sprite("surfaced");
-        var down = VesselPanel.sprite("submerged");
-        var upHover = VesselPanel.sprite("surfaced_hover");
-        var downHover = VesselPanel.sprite("submerged_hover");
-        toggle.setSprites(() -> ship.getSubmerge() ? down : up, () -> ship.getSubmerge() ? downHover : upHover, () -> up);
-        toggle.addPressListener((x, y) -> send(ship, HelmActionMessage.Action.SUBMERGE));
-        var hint = new Tooltip(() -> text(ship.getSubmerge() ? "vesselinv.surface" : "vesselinv.submerge"));
+    private void submersible(VesselPanel ui) {
+        Button btnSubmersible = new Button();
+        IScreenSprite up = VesselPanel.sprite("surfaced");
+        IScreenSprite down = VesselPanel.sprite("submerged");
+        IScreenSprite upHover = VesselPanel.sprite("surfaced_hover");
+        IScreenSprite downHover = VesselPanel.sprite("submerged_hover");
+        btnSubmersible.setSprites(() -> vessel.getSubmerge() ? down : up, () -> vessel.getSubmerge() ? downHover : upHover, () -> up);
+        btnSubmersible.addPressListener((mX, mY) -> new RequestSubmerseMessage(vessel, !vessel.getSubmerge()).sendToServer());
+        Tooltip hint = new Tooltip(() -> Component.translatable(vessel.getSubmerge()
+                ? LanguageEntries.GUI_VESSELINV_SURFACE : LanguageEntries.GUI_VESSELINV_SUBMERSE));
         hint.setDelay(0);
         ui.body().e(hint, tip -> {
             tip.layout().fixedSize(32, 32);
-            tip.fillSlot(Tooltip.CONTENT_SLOT, slot -> slot.e(toggle, button -> button.layout().fixedSize(32, 32)));
+            tip.fillSlot(Tooltip.CONTENT_SLOT, slot -> slot.e(btnSubmersible, button -> button.layout().fixedSize(32, 32)));
         });
-    }
-
-    private void send(EntityVessel ship, HelmActionMessage.Action action) {
-        new HelmActionMessage(ship.getId(), action).sendToServer();
-        if (Objects.equals(action, HelmActionMessage.Action.DOCK)) onClose();
     }
 }

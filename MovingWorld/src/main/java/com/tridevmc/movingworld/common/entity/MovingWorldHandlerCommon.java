@@ -4,10 +4,8 @@ import com.tridevmc.movingworld.MovingWorldMod;
 import com.tridevmc.movingworld.common.chunk.mobilechunk.MobileChunk;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.phys.Vec3;
 
 import java.util.HashSet;
 
@@ -20,10 +18,6 @@ public abstract class MovingWorldHandlerCommon {
     public abstract EntityMovingWorld getMovingWorld();
 
     public abstract void setMovingWorld(EntityMovingWorld movingWorld);
-
-    public InteractionResult interactAt(Player player, Vec3 vec, InteractionHand hand) {
-        return !player.isShiftKeyDown() ? InteractionResult.SUCCESS : InteractionResult.PASS;
-    }
 
     public boolean interact(Player player, InteractionHand hand) {
         return !player.isShiftKeyDown();

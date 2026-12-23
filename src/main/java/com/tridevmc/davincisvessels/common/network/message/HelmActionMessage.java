@@ -2,34 +2,51 @@ package com.tridevmc.davincisvessels.common.network.message;
 
 import com.tridevmc.compound.network.message.Message;
 import com.tridevmc.compound.network.message.RegisteredMessage;
-import com.tridevmc.davincisvessels.common.entity.EntityVessel;
-
-import net.minecraft.server.level.ServerPlayer;
+import com.tridevmc.davincisvessels.client.gui.ContainerHelm;
+import com.tridevmc.davincisvessels.common.network.HelmClientAction;
+import com.tridevmc.davincisvessels.common.tileentity.TileHelm;
 import net.minecraft.world.entity.player.Player;
 import net.neoforged.fml.LogicalSide;
 
 import java.util.Objects;
 
-@RegisteredMessage(destination = LogicalSide.SERVER, channel = "davincisvessels")
-public final class HelmActionMessage extends Message {
-    public enum Action { ALIGN, DOCK, INVENTORY, SUBMERGE }
+/**
+ * Created by darkevilmac on 2/2/2017.
+ */
+@RegisteredMessage(channel = "davincisvessels", destination = LogicalSide.SERVER)
+public class HelmActionMessage extends Message {
 
-    public int vesselId;
-    public Action action;
+    public TileHelm helm;
+    public HelmClientAction action;
 
-    public HelmActionMessage() {}
+    public HelmActionMessage() {
+        super();
+    }
 
-    public HelmActionMessage(int vesselId, Action action) {
-        this.vesselId = vesselId;
+    public HelmActionMessage(TileHelm helm, HelmClientAction action) {
+        super();
+        this.helm = helm;
         this.action = action;
     }
 
     @Override
-    public void handle(Player player) {
-        if (player instanceof ServerPlayer pilot && pilot.getVehicle() instanceof EntityVessel vessel
-                && vessel.getId() == vesselId && Objects.equals(vessel.getFirstPassenger(), pilot) && pilot.mayBuild()
-                && Objects.nonNull(action)) {
-            vessel.control(pilot, action);
+    public void handle(Player sender) {
+        if (helm == null || !(sender.containerMenu instanceof ContainerHelm container)
+                || !Objects.equals(container.helm, helm) || !container.stillValid(sender))
+            return;
+
+        switch (action) {
+            case ASSEMBLE:
+                helm.assembleMovingWorld(sender);
+                break;
+            case MOUNT:
+                helm.mountMovingWorld(sender, helm.getMovingWorld(helm.getLevel()));
+                break;
+            case UNDOCOMPILE:
+                helm.undoCompilation(sender);
+                break;
+            default:
+                break;
         }
     }
 }
