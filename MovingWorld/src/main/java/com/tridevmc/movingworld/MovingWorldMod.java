@@ -4,11 +4,9 @@ import com.tridevmc.compound.config.CompoundConfig;
 import com.tridevmc.compound.network.core.CompoundNetwork;
 import com.tridevmc.movingworld.common.config.MovingWorldConfig;
 import com.tridevmc.movingworld.common.config.priority.MovingWorldAssemblePriorityConfig;
-import com.tridevmc.movingworld.common.util.MaterialDensity;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
-import net.neoforged.fml.event.config.ModConfigEvent;
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
@@ -28,14 +26,5 @@ public class MovingWorldMod {
         CONFIG = CompoundConfig.of(MovingWorldConfig.class, container, "movingworld-main.toml");
         ASSEMBLY_CONFIG = CompoundConfig.of(MovingWorldAssemblePriorityConfig.class, container, "movingworld-priority.toml");
         CompoundNetwork.createNetwork(container, "movingworld");
-
-        bus.addListener(ModConfigEvent.Loading.class, this::onConfig);
-        bus.addListener(ModConfigEvent.Reloading.class, this::onConfig);
-    }
-
-    private void onConfig(ModConfigEvent e) {
-        if (e.getConfig().getFileName().equals("movingworld-main.toml")) {
-            MaterialDensity.loadConfig(CONFIG);
-        }
     }
 }

@@ -98,10 +98,10 @@ public class MovingWorldConfig {
     public BlockEntityType<?>[] updatableTiles = {BlockEntityTypes.FURNACE, BlockEntityTypes.HOPPER, BlockEntityTypes.BANNER, BlockEntityTypes.ENCHANTING_TABLE, BlockEntityTypes.DAYLIGHT_DETECTOR};
 
     @ConfigValue(comment = "A list of pairs of a block with a density value. Entries in this list override the 'materialDensities' list.")
-    public List<String> blockDensities = Lists.newArrayList();
+    public List<BlockDensityData> blockDensities = Lists.newArrayList();
 
     @ConfigValue(comment = "A list of pairs of a material with a density value. The first value is the name of a block. All objects with the same sound type will get this density value, unless overridden.")
-    public List<String> materialDensities = Lists.newArrayList("minecraft:white_wool=0.1");
+    public List<BlockDensityData> materialDensities = Lists.newArrayList(new BlockDensityData(Blocks.WOOL.white(), 0.1F));
 
     public MovingWorldConfig() {
         blockWhitelist.addAll(Blocks.BED.asList());
