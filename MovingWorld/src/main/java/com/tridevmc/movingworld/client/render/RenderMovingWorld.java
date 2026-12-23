@@ -40,7 +40,7 @@ public class RenderMovingWorld extends EntityRenderer<EntityMovingWorld, RenderM
         state.minY = entity.getMobileChunk().minY();
 
         ((MobileChunkClient) entity.getMobileChunk()).getRenderer().extract(state, partialTicks);
-        this.waterMask.extract(entity, state);
+        state.waterMask = this.waterMask.extract(entity, state);
     }
 
     public void renderVehicle(State state, PoseStack matrix, SubmitNodeCollector collector, CameraRenderState camera) {
@@ -81,8 +81,7 @@ public class RenderMovingWorld extends EntityRenderer<EntityMovingWorld, RenderM
         public int entityId;
         public float pitch, yaw, rx, rz, fx, fz;
         public int minY;
-        public float waterHeight;
-        List<WaterMaskRenderer.Strip> waterStrips = List.of();
+        WaterMaskRenderer.Mask waterMask = WaterMaskRenderer.Mask.NONE;
         List<MovingBlockRenderState> blocks = List.of();
         List<MobileChunkRenderer.TileRenderState<?>> tiles = List.of();
     }

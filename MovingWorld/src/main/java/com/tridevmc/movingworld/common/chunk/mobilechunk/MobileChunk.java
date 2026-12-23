@@ -82,7 +82,7 @@ public abstract class MobileChunk implements LevelAccessor {
     private boolean boundsInit;
     private BlockPos minBounds;
     private BlockPos maxBounds;
-    private Set<BlockPos> outsideBlocks;
+    private Set<BlockPos> outsideBlocks = Set.of();
     private int blockCount;
     private Holder<Biome> creationSpotBiome;
     private HashBiMap<BlockPos, AABB> boundingBoxes;
@@ -589,11 +589,8 @@ public abstract class MobileChunk implements LevelAccessor {
         return !blockState.isAir() || this.isEnclosed(pos);
     }
 
-    /**
-     * Whether the hull keeps outside air, and so water, away from the position.
-     */
     public boolean isEnclosed(BlockPos pos) {
-        return this.outsideBlocks != null && !this.outsideBlocks.contains(pos)
+        return !this.outsideBlocks.contains(pos)
                 && pos.getX() >= this.minX() && pos.getX() < this.maxX()
                 && pos.getY() >= this.minY() && pos.getY() < this.maxY()
                 && pos.getZ() >= this.minZ() && pos.getZ() < this.maxZ();

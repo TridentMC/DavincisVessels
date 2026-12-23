@@ -25,7 +25,6 @@ import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
@@ -124,8 +123,7 @@ public abstract class EntityMovingWorld extends Entity implements IEntityWithCom
                 for (int z = i1; z < j1; ++z) {
                     BlockState blockState = world.getBlockState(new BlockPos(x, y, z));
 
-                    if ((blockState.getFluidState().is(FluidTags.WATER)
-                            || blockState.getFluidState().is(FluidTags.LAVA))
+                    if (!blockState.getFluidState().isEmpty()
                             && blockState.getBlock() instanceof LiquidBlock) {
                         int j2 = blockState.getValue(LiquidBlock.LEVEL);
                         double d0;
@@ -757,9 +755,7 @@ public abstract class EntityMovingWorld extends Entity implements IEntityWithCom
         this.discard();
     }
 
-    /**
-     * Finds the positions around the hull that outside air can reach. It never spreads downwards, so an open hull keeps its air.
-     */
+    // Outside air never spreads downwards, so an open hull keeps its air.
     protected void fillAirBlocks(BlockPos start) {
         Set<BlockPos> set = new HashSet<>();
         Deque<BlockPos> open = new ArrayDeque<>();

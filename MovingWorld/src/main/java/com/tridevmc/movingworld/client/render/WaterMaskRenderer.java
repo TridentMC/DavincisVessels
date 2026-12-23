@@ -21,14 +21,13 @@ import net.minecraft.world.level.material.FluidState;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.OptionalDouble;
 
-/**
- * Hides the water inside of a hull the way boats do, with an invisible sheet just above the water's surface.
- */
+// Hides the fluid inside of a hull the way boats do, with an invisible sheet just above its surface.
 public class WaterMaskRenderer {
-    private static final float OFFSET = 0.02F;
-
     private final Model.Simple sheet;
+
+    private static final float OFFSET = 0.02F;
 
     public WaterMaskRenderer() {
         MeshDefinition mesh = new MeshDefinition();
@@ -36,26 +35,50 @@ public class WaterMaskRenderer {
         this.sheet = new Model.Simple(LayerDefinition.create(mesh, 64, 64).bakeRoot(), t -> RenderTypes.waterMask());
     }
 
-    public void extract(EntityMovingWorld entity, RenderMovingWorld.State state) {
-        state.waterStrips = List.of();
-        float surface = this.findSurface(entity);
-        if (Float.isNaN(surface)) {
-            return;
+    public Mask extract(EntityMovingWorld entity, RenderMovingWorld.State state) {
+        OptionalDouble surface = this.findSurface(entity);
+        if (surface.isEmpty()) {
+            return Mask.NONE;
         }
 
-        MobileChunk chunk = entity.getMobileChunk();
-        state.waterHeight = (float) (surface - state.y) + OFFSET;
-        float sinX = Mth.sin(state.pitch * state.rx * Mth.DEG_TO_RAD), sinZ = Mth.sin(state.pitch * state.rz * Mth.DEG_TO_RAD);
-        float cos = Mth.cos(state.pitch * Mth.DEG_TO_RAD);
+        float height = (float) (surface.getAsDouble() - state.y) + OFFSET;
+        return new Mask(height, this.findStrips(entity.getMobileChunk(), state, height));
+    }
+
+    public void submit(RenderMovingWorld.State state, PoseStack matrix, SubmitNodeCollector collector) {
+        matrix.pushPose();
+        this.alignToHull(state, matrix);
+        for (Strip strip : state.waterMask.strips()) {
+            matrix.pushPose();
+            matrix.translate(strip.x(), 0, strip.z());
+            matrix.scale(1, 1, strip.length());
+            collector.submitModel(this.sheet, Unit.INSTANCE, matrix, TextureAtlas.LOCATION_BLOCKS,
+                    state.lightCoords, OverlayTexture.NO_OVERLAY, 0);
+            matrix.popPose();
+        }
+        matrix.popPose();
+    }
+
+    private OptionalDouble findSurface(EntityMovingWorld entity) {
+        Level level = entity.level();
+        BlockPos.MutableBlockPos pos = entity.blockPosition().mutable();
+        int bottom = Mth.floor(entity.getBoundingBox().minY);
+        for (int y = Mth.floor(entity.getBoundingBox().maxY); y >= bottom; y--) {
+            FluidState fluid = level.getFluidState(pos.setY(y));
+            if (!fluid.isEmpty()) {
+                return OptionalDouble.of(y + fluid.getHeight(level, pos));
+            }
+        }
+        return OptionalDouble.empty();
+    }
+
+    // Neighbouring cells share a sheet, one per block would be a lot of sheets on a big ship.
+    private List<Strip> findStrips(MobileChunk chunk, RenderMovingWorld.State state, float height) {
         List<Strip> strips = new ArrayList<>();
         for (int x = chunk.minX(); x < chunk.maxX(); x++) {
             int start = chunk.minZ();
             for (int z = chunk.minZ(); z <= chunk.maxZ(); z++) {
-                // The sheet stays level while the hull banks around it.
-                float height = (state.waterHeight + (z + 0.5F - state.fz) * sinX - (x + 0.5F - state.fx) * sinZ) / cos;
-                float slope = Mth.abs(sinX + sinZ) / cos / 2;
-                if (z == chunk.maxZ() || !chunk.isEnclosed(new BlockPos(x, Mth.floor(height - slope) + state.minY, z))
-                        && !chunk.isEnclosed(new BlockPos(x, Mth.floor(height + slope) + state.minY, z))) {
+                if (z == chunk.maxZ() || !this.isSurfaceEnclosed(chunk, state, height, x, z)) {
                     if (z > start) {
                         strips.add(new Strip(x, start, z - start));
                     }
@@ -63,41 +86,34 @@ public class WaterMaskRenderer {
                 }
             }
         }
-        state.waterStrips = strips;
+        return strips;
     }
 
-    private float findSurface(EntityMovingWorld entity) {
-        Level level = entity.level();
-        BlockPos.MutableBlockPos pos = entity.blockPosition().mutable();
-        for (int y = Mth.floor(entity.getBoundingBox().maxY); y >= Mth.floor(entity.getBoundingBox().minY); y--) {
-            FluidState fluid = level.getFluidState(pos.setY(y));
-            if (!fluid.isEmpty()) {
-                return y + fluid.getHeight(level, pos);
-            }
-        }
-        return Float.NaN;
+    // The surface stays level while the hull banks, so it can enter and leave a column at different blocks.
+    private boolean isSurfaceEnclosed(MobileChunk chunk, RenderMovingWorld.State state, float height, int x, int z) {
+        float pitch = state.pitch * Mth.DEG_TO_RAD;
+        float tan = Mth.sin(pitch) / Mth.cos(pitch);
+        float middle = height / Mth.cos(pitch)
+                + ((z + 0.5F - state.fz) * state.rx - (x + 0.5F - state.fx) * state.rz) * tan;
+        float halfRise = Mth.abs(tan) / 2;
+        return chunk.isEnclosed(new BlockPos(x, Mth.floor(middle - halfRise) + state.minY, z))
+                || chunk.isEnclosed(new BlockPos(x, Mth.floor(middle + halfRise) + state.minY, z));
     }
 
-    public void submit(RenderMovingWorld.State state, PoseStack matrix, SubmitNodeCollector collector) {
-        if (state.waterStrips.isEmpty()) {
-            return;
-        }
-
-        matrix.pushPose();
+    // A level slice through a banked hull is shifted sideways and slightly stretched.
+    private void alignToHull(RenderMovingWorld.State state, PoseStack matrix) {
+        float pitch = state.pitch * Mth.DEG_TO_RAD;
+        float stretch = 1 / Mth.cos(pitch);
+        float height = state.waterMask.height();
+        float shift = height * Mth.sin(pitch) * stretch;
         matrix.rotateDegrees(Axis.YP, state.yaw);
-        // Where the level sheet cuts through the banked hull, its blocks are shifted and slightly stretched.
-        float cos = Mth.cos(state.pitch * Mth.DEG_TO_RAD), tan = Mth.sin(state.pitch * Mth.DEG_TO_RAD) / cos;
-        matrix.translate(-state.waterHeight * tan * state.rz, state.waterHeight, state.waterHeight * tan * state.rx);
-        matrix.scale(state.rz == 0 ? 1 : 1 / cos, 1, state.rx == 0 ? 1 : 1 / cos);
+        matrix.translate(-shift * state.rz, height, shift * state.rx);
+        matrix.scale(state.rz == 0 ? 1 : stretch, 1, state.rx == 0 ? 1 : stretch);
         matrix.translate(-state.fx, 0, -state.fz);
-        for (Strip strip : state.waterStrips) {
-            matrix.pushPose();
-            matrix.translate(strip.x, 0, strip.z);
-            matrix.scale(1, 1, strip.length);
-            collector.submitModel(this.sheet, Unit.INSTANCE, matrix, TextureAtlas.LOCATION_BLOCKS, state.lightCoords, OverlayTexture.NO_OVERLAY, 0);
-            matrix.popPose();
-        }
-        matrix.popPose();
+    }
+
+    public record Mask(float height, List<Strip> strips) {
+        public static final Mask NONE = new Mask(0, List.of());
     }
 
     public record Strip(int x, int z, int length) {
