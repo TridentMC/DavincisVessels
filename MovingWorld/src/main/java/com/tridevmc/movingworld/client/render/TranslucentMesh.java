@@ -11,7 +11,6 @@ import org.joml.Vector3fc;
 
 import java.nio.ByteBuffer;
 
-// Uploaded glass and the like, which has to be drawn from back to front to blend properly.
 public class TranslucentMesh implements AutoCloseable {
     private final GpuBuffer vertices;
     private final MeshData.SortState sortState;
@@ -19,7 +18,6 @@ public class TranslucentMesh implements AutoCloseable {
     private final Vector3f sortedFrom = new Vector3f(Float.POSITIVE_INFINITY);
     private GpuBuffer indices;
 
-    // Sorting again barely changes anything until the camera has moved by a good part of its distance.
     private static final float RESORT_FACTOR = 0.1F;
     private static final int BUFFER_SIZE = 1 << 12;
 

@@ -43,13 +43,11 @@ public class EntitySeat extends Entity {
         super.tick();
     }
 
-    // The position always comes from the vessel.
     @Override
     protected InterpolationHandler createInterpolationHandler() {
         return InterpolationHandler.NO_OP;
     }
 
-    // Seats are recreated by the vessel that owns them.
     @Override
     public boolean save(ValueOutput output) {
         return false;

@@ -69,7 +69,6 @@ public class TileEngine extends BaseContainerBlockEntity implements ITileEngineM
 
     @Override
     public void setChanged() {
-        // Engines burn fuel constantly while they're aboard, clients are only told when they start or stop.
         if (chunkPos == null) {
             super.setChanged();
         }

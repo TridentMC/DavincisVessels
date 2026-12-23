@@ -7,9 +7,6 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.Slot;
 import net.minecraft.world.item.ItemStack;
 
-/**
- * Slots are positioned by the screen, so containers only need to add them in order with the player's inventory last.
- */
 abstract class ContainerPlayerInventory extends CompoundContainerMenu {
     ContainerPlayerInventory(int window) {
         super(DavincisVesselsMod.CONTENT.universalContainerType, window);
@@ -19,9 +16,6 @@ abstract class ContainerPlayerInventory extends CompoundContainerMenu {
         addStandardInventorySlots(inventoryPlayer, 0, 0);
     }
 
-    /**
-     * Called when a player shift-clicks on a slot.
-     */
     @Override
     public ItemStack quickMoveStack(Player player, int slotNum) {
         Slot slot = getSlot(slotNum);

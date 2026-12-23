@@ -517,9 +517,6 @@ public abstract class EntityMovingWorld extends Entity implements IEntityWithCom
         }
     }
 
-    /**
-     * The seated offset players used to apply to themselves while riding.
-     */
     private double getYOffset(Entity passenger) {
         return passenger instanceof Player ? -0.35D : 0D;
     }
@@ -533,7 +530,6 @@ public abstract class EntityMovingWorld extends Entity implements IEntityWithCom
         return this.controllingPassenger;
     }
 
-    // Movement is always simulated by the server, the pilot only sends controls.
     @Override
     protected boolean isLocalClientAuthoritative() {
         return false;

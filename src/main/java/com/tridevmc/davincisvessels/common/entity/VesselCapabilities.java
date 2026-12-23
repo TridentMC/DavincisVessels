@@ -263,7 +263,6 @@ public class VesselCapabilities extends MovingWorldCapabilities {
                 engines.add((ITileEngineModifier) tile);
             }
         } else if (DavincisVesselsMod.BLOCK_CONFIG.isSeat(block)) {
-            // The seat behind the helm belongs to the pilot.
             if (!vessel.level().isClientSide() && !pos.equals(vessel.getPilotSeat())
                     && seats.stream().noneMatch(seat -> seat.getChunkPos().equals(pos))) {
                 EntitySeat seat = new EntitySeat(vessel.level());

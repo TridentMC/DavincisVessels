@@ -69,9 +69,6 @@ public class OrientedBoundingBox {
         this.normals = boundingBox.getNormals();
     }
 
-    /**
-     * The axis aligned area covered by this box while it moves, used to gather anything it could collide with.
-     */
     public AABB getSweptBounds(Vec3 move) {
         AABB bounds = new AABB(this.points.get(0), this.points.get(0));
         for (Vec3dMod point : this.points) {
@@ -115,9 +112,6 @@ public class OrientedBoundingBox {
                 .anyMatch(result -> result.isWillCollide() && !result.isColliding());
     }
 
-    /**
-     * @return true if this box overlaps anything that the previous box didn't.
-     */
     public boolean hasNewCollision(List<AABB> other, OrientedBoundingBox previous) {
         return other.stream().anyMatch(bb -> this.getCollisionResult(bb, Vec3.ZERO).isColliding()
                 && !previous.getCollisionResult(bb, Vec3.ZERO).isColliding());

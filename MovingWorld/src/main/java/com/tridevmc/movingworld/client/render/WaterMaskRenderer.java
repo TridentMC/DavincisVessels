@@ -72,7 +72,6 @@ public class WaterMaskRenderer {
         return OptionalDouble.empty();
     }
 
-    // Neighbouring cells share a sheet, one per block would be a lot of sheets on a big ship.
     private List<Strip> findStrips(MobileChunk chunk, RenderMovingWorld.State state, float height) {
         List<Strip> strips = new ArrayList<>();
         for (int x = chunk.minX(); x < chunk.maxX(); x++) {
@@ -100,7 +99,6 @@ public class WaterMaskRenderer {
                 || chunk.isEnclosed(new BlockPos(x, Mth.floor(middle + halfRise) + state.minY, z));
     }
 
-    // A level slice through a banked hull is shifted sideways and slightly stretched.
     private void alignToHull(RenderMovingWorld.State state, PoseStack matrix) {
         float pitch = state.pitch * Mth.DEG_TO_RAD;
         float stretch = 1 / Mth.cos(pitch);

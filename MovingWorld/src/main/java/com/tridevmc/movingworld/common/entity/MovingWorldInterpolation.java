@@ -11,7 +11,6 @@ import java.util.ArrayDeque;
 import java.util.Arrays;
 
 final class MovingWorldInterpolation extends AbstractInterpolationHandler {
-    // Covers three two-tick movement intervals.
     private static final int WINDOW = 6;
     private final PositionAndRotation.Mutable target = new PositionAndRotation.Mutable();
     private final Vec3[] positions = new Vec3[WINDOW];
@@ -51,7 +50,6 @@ final class MovingWorldInterpolation extends AbstractInterpolationHandler {
             pending.clear();
             return;
         }
-        // Play updates at the tracking cadence, absorbing one tick of arrival jitter.
         if (nextTick < entity.tickCount || nextTick > entity.tickCount + 2) {
             nextTick = entity.tickCount + 1;
             pending.clear();

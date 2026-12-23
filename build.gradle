@@ -27,7 +27,6 @@ allprojects {
     shadowJar {
         archiveClassifier = ''
         configurations = [project.configurations.shade]
-        // Each mod gets its own copy, two mods can't contain the same package.
         relocate 'com.tridevmc.compound', "com.tridevmc.${project.name}.com.tridevmc.compound"
     }
     assemble.dependsOn shadowJar

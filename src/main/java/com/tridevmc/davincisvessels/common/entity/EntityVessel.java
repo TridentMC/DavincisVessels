@@ -228,9 +228,6 @@ public class EntityVessel extends EntityMovingWorld implements IElementProvider<
         }
     }
 
-    /**
-     * The block behind the helm, where the pilot sits.
-     */
     public BlockPos getPilotSeat() {
         return riderDestination.relative(frontDirection.getOpposite());
     }
@@ -240,7 +237,7 @@ public class EntityVessel extends EntityMovingWorld implements IElementProvider<
         super.updatePassengerPosition(passenger, riderDestination, flags);
 
         if (passenger != null && Objects.equals(passenger, getControllingPassenger())) {
-            // Players sit lower than they used to, rest the pilot on their seat or on the deck.
+            // Rests the pilot on their seat or on the deck.
             boolean seated = DavincisVesselsMod.BLOCK_CONFIG.isSeat(getMobileChunk().getBlockState(getPilotSeat()).getBlock());
             passenger.setPos(passenger.getX(), passenger.getY() - (seated ? 0.3D : 0.63D), passenger.getZ());
         }
@@ -261,9 +258,6 @@ public class EntityVessel extends EntityMovingWorld implements IElementProvider<
             passenger.addEffect(new MobEffectInstance(effect, 20 * 12, 1));
     }
 
-    /**
-     * The direction the bow points in, using the same yaw as players.
-     */
     public float getFrontYaw() {
         return frontDirection.toYRot() - getYRot();
     }

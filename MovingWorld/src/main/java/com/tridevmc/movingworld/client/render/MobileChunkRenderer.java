@@ -23,9 +23,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
-/**
- * Renders the contents of a MobileChunk, geometry is only uploaded again when the blocks or the light around them change.
- */
 public class MobileChunkRenderer {
     public boolean isRemoved;
     private final MobileChunkClient chunk;
@@ -77,7 +74,6 @@ public class MobileChunkRenderer {
         this.drawnSections = List.copyOf(this.sections.values());
     }
 
-    // Checks a few sections each frame and rebuilds at most one, sailing past a torch shouldn't cost a full rebuild.
     private void updateLight(ShipBlockView view) {
         int checks = Math.min(this.drawnSections.size(), this.drawnSections.size() / FRAMES_PER_LIGHT_CHECK + 1);
         for (int i = 0; i < checks; i++) {
@@ -104,7 +100,6 @@ public class MobileChunkRenderer {
         return tiles;
     }
 
-    // Neighbouring blocks affect shading and hidden faces, so sections touching the block are included.
     public void markDirty(BlockPos pos) {
         SectionPos.betweenClosedStream(
                 SectionPos.blockToSectionCoord(pos.getX() - 1), SectionPos.blockToSectionCoord(pos.getY() - 1), SectionPos.blockToSectionCoord(pos.getZ() - 1),
@@ -120,7 +115,6 @@ public class MobileChunkRenderer {
     }
 
     public record Settings(BlockStateModelSet models, boolean ambientOcclusion, boolean cutoutLeaves) {
-        // Reloading resources replaces the models, which also covers a new texture layout.
         static Settings current() {
             Minecraft minecraft = Minecraft.getInstance();
             return new Settings(minecraft.getModelManager().getBlockStateModelSet(),

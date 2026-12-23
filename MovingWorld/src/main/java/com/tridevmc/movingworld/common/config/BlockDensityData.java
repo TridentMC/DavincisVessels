@@ -15,9 +15,6 @@ public class BlockDensityData {
         this.density = density;
     }
 
-    /**
-     * Reads a config entry in the form 'minecraft:stone=1.0', returns null if it isn't valid.
-     */
     @Nullable
     public static BlockDensityData fromString(String s) {
         String[] data = s.split("=");

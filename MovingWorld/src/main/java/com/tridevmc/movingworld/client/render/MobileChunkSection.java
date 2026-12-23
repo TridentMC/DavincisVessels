@@ -23,7 +23,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
-// The uploaded geometry for 16x16x16 blocks of a ship, positioned relative to the ship.
 public class MobileChunkSection implements AutoCloseable {
     private final SectionPos position;
     private final Map<ChunkSectionLayer, Mesh> meshes = new EnumMap<>(ChunkSectionLayer.class);

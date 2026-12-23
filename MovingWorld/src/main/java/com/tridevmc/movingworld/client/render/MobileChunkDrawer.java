@@ -36,7 +36,6 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
-// Draws the uploaded geometry of every visible ship along with the terrain.
 @EventBusSubscriber(modid = MovingWorldMod.MOD_ID, value = Dist.CLIENT)
 public class MobileChunkDrawer {
     private static final List<Draw> DRAWS = new ArrayList<>();
@@ -70,7 +69,6 @@ public class MobileChunkDrawer {
             return;
         }
 
-        // Buffers can't be written during the pass, so everything it needs is prepared here.
         int indexCount = sections.stream().mapToInt(MobileChunkSection::maxIndexCount).max().orElse(0);
         RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS).requestIndexCount(indexCount);
         GpuBufferSlice transform = RenderSystem.getDynamicUniforms().writeTransform(new DynamicGpuData.Transform(
@@ -122,7 +120,6 @@ public class MobileChunkDrawer {
         DRAWS.clear();
     }
 
-    // Ships aren't removed one by one when leaving a world, so their buffers are freed here.
     @SubscribeEvent
     public static void onLevelUnload(LevelEvent.Unload event) {
         if (event.getLevel() instanceof ClientLevel level) {

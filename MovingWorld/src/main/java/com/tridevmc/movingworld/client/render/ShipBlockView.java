@@ -17,7 +17,6 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.lighting.LevelLightEngine;
 import net.minecraft.world.level.material.FluidState;
 
-// The blocks of a ship, lit by the part of the world it's currently in.
 public class ShipBlockView implements BlockAndTintGetter {
     private final MobileChunk chunk;
     private final ClientLevel level;
@@ -39,7 +38,6 @@ public class ShipBlockView implements BlockAndTintGetter {
         this.cos = Mth.cos(entity.getYRot() * Mth.DEG_TO_RAD);
     }
 
-    // Changes when the light around the section does, without having to look at every block.
     public int sampleLight(SectionPos section) {
         int hash = 1;
         BlockPos origin = section.origin();
