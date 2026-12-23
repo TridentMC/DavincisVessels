@@ -1,11 +1,13 @@
 plugins {
     id 'net.neoforged.moddev' version '2.0.147'
+    id 'com.gradleup.shadow' version '9.4.3'
 }
 apply from: 'project.gradle'
 
 allprojects {
     apply plugin: 'java-library'
     apply plugin: 'net.neoforged.moddev'
+    apply plugin: 'com.gradleup.shadow'
     group = 'com.tridevmc'
     java.toolchain.languageVersion = JavaLanguageVersion.of(25)
     repositories {
@@ -17,12 +19,24 @@ allprojects {
             "${project.name}" { sourceSet(sourceSets.main) }
         }
     }
+    configurations {
+        shade
+        implementation.extendsFrom shade
+    }
+    jar { archiveClassifier = 'slim' }
+    shadowJar {
+        archiveClassifier = ''
+        configurations = [project.configurations.shade]
+        // Each mod gets its own copy, two mods can't contain the same package.
+        relocate 'com.tridevmc.compound', "com.tridevmc.${project.name}.com.tridevmc.compound"
+    }
+    assemble.dependsOn shadowJar
 }
 version = vesselsVersion
 
 dependencies {
     implementation project(':movingworld')
-    implementation "com.tridevmc.compound:compound-all:${compoundVersion}"
+    shade "com.tridevmc.compound:compound-all:${compoundVersion}"
 }
 
 neoForge {
