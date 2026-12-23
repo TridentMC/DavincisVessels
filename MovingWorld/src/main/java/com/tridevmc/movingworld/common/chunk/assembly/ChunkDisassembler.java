@@ -96,8 +96,6 @@ public class ChunkDisassembler {
         this.movingWorld.setXRot(0F);
         float yaw = currentRot * MathHelperMod.PI_HALF;
 
-        LocatedBlockList previousBlocks = new LocatedBlockList();
-
         LocatedBlockList postList = new LocatedBlockList(4);
 
         float ox = -chunk.getCenterX();
@@ -128,7 +126,6 @@ public class ChunkDisassembler {
                                 MathHelperMod.round_double(vec.y + this.movingWorld.getY()),
                                 MathHelperMod.round_double(vec.z + this.movingWorld.getZ()));
 
-                        previousBlocks.add(new LocatedBlock(world.getBlockState(pos), pos));
                         lbList.add(new LocatedBlock(blockState, tileentity, pos, new BlockPos(i, j, k)));
                     }
                 }
@@ -142,10 +139,7 @@ public class ChunkDisassembler {
                 }
             }
         } catch (Exception exception) {
-            for (LocatedBlock previous : previousBlocks) {
-                world.setBlock(previous.pos, previous.state, AssembleResult.WORLD_FLAGS);
-            }
-            MovingWorldMod.LOG.error("Exception while disassembling, restoring the blocks that were overwritten... ", exception);
+            MovingWorldMod.LOG.error("Exception while disassembling", exception);
             this.result.resultType = AssembleResult.ResultType.RESULT_ERROR_OCCURED;
             return this.result;
         }

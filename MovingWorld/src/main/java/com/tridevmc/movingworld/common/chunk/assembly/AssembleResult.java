@@ -19,8 +19,6 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.Map;
 
 public class AssembleResult {
 
@@ -101,14 +99,6 @@ public class AssembleResult {
         entity.setRiderDestination(facing, riderDestination);
         entity.getMobileChunk().setCreationSpotBiome(world.getBiome(movingWorldMarkingBlock.pos));
 
-        Map<BlockPos, CompoundTag> tileData = new HashMap<>();
-        for (LocatedBlock lb : assembledBlocks) {
-            BlockEntity tile = world.getBlockEntity(lb.pos);
-            if (tile != null) {
-                tileData.put(lb.pos, tile.saveWithFullMetadata(world.registryAccess()));
-            }
-        }
-
         ArrayList<LocatedBlockList> separatedLbLists = assembledBlocks.getSortedAssemblyBlocks();
 
         try {
@@ -119,7 +109,6 @@ public class AssembleResult {
             }
         } catch (Exception e) {
             resultType = ResultType.RESULT_ERROR_OCCURED;
-            restoreWorldBlocks(world, tileData);
             MovingWorldMod.LOG.error("Result code: RESULT ERROR OCCURRED was reached when attempting to getEntity from assembly result. Printing stacktrace...");
             MovingWorldMod.LOG.error(e.getMessage(), e);
             return null;
@@ -131,16 +120,6 @@ public class AssembleResult {
         entity.assembleResultEntity();
 
         return entity;
-    }
-
-    private void restoreWorldBlocks(Level world, Map<BlockPos, CompoundTag> tileData) {
-        for (LocatedBlock lb : assembledBlocks) {
-            world.setBlock(lb.pos, lb.state, WORLD_FLAGS);
-            CompoundTag tag = tileData.get(lb.pos);
-            if (tag != null) {
-                world.setBlockEntity(BlockEntity.loadStatic(lb.pos, lb.state, tag, world.registryAccess()));
-            }
-        }
     }
 
     public void setWorldBlocksToAir(Level world, EntityMovingWorld entityMovingWorld, LocatedBlockList locatedBlocks) {
