@@ -14,7 +14,6 @@ import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.core.BlockPos;
-import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.util.Unit;
 import net.minecraft.world.level.Level;
@@ -72,7 +71,7 @@ public class WaterMaskRenderer {
         BlockPos.MutableBlockPos pos = entity.blockPosition().mutable();
         for (int y = Mth.floor(entity.getBoundingBox().maxY); y >= Mth.floor(entity.getBoundingBox().minY); y--) {
             FluidState fluid = level.getFluidState(pos.setY(y));
-            if (fluid.is(FluidTags.WATER)) {
+            if (!fluid.isEmpty()) {
                 return y + fluid.getHeight(level, pos);
             }
         }
