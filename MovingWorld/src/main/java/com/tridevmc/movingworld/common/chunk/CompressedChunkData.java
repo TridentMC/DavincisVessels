@@ -82,16 +82,16 @@ public class CompressedChunkData {
     }
 
     private void read(DataInput from) throws IOException {
-        int count = from.readShort();
+        int count = from.readInt();
 
         MovingWorldMod.LOG.debug("Reading mobile chunk data: " + count + " blocks");
 
         int x, y, z;
         BlockState state;
         for (int i = 0; i < count; i++) {
-            x = from.readByte();
-            y = from.readByte();
-            z = from.readByte();
+            x = from.readShort();
+            y = from.readShort();
+            z = from.readShort();
             state = Block.stateById(from.readInt());
             this.locatedBlocks.add(new LocatedBlock(state, new BlockPos(x, y, z)));
         }
@@ -125,7 +125,7 @@ public class CompressedChunkData {
     }
 
     private int writePositions(Collection<BlockPos> positions) throws IOException {
-        this.stream.writeShort(positions.size());
+        this.stream.writeInt(positions.size());
         for (BlockPos pos : positions) {
             this.writeBlock(this.chunk.getBlockState(pos), pos);
         }
@@ -133,9 +133,9 @@ public class CompressedChunkData {
     }
 
     private void writeBlock(BlockState state, BlockPos pos) throws IOException {
-        this.stream.writeByte(pos.getX());
-        this.stream.writeByte(pos.getY());
-        this.stream.writeByte(pos.getZ());
+        this.stream.writeShort(pos.getX());
+        this.stream.writeShort(pos.getY());
+        this.stream.writeShort(pos.getZ());
         this.stream.writeInt(Block.getId(state));
     }
 
@@ -162,12 +162,8 @@ public class CompressedChunkData {
         this.stream.close();
 
         int byteswritten = data.writerIndex();
-        float f = (float) byteswritten / (size * 9);
-        MovingWorldMod.LOG.debug(String.format(Locale.ENGLISH, "%d blocks written. Efficiency: %d/%d = %.2f", size, byteswritten, size * 9, f));
-
-        if (byteswritten > 32000) {
-            MovingWorldMod.LOG.warn("MobileChunk probably contains too many blocks");
-        }
+        float f = (float) byteswritten / (size * 10);
+        MovingWorldMod.LOG.debug(String.format(Locale.ENGLISH, "%d blocks written. Efficiency: %d/%d = %.2f", size, byteswritten, size * 10, f));
     }
 
 }

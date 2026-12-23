@@ -50,6 +50,7 @@ public class RenderMovingWorld extends EntityRenderer<EntityMovingWorld, RenderM
         matrix.rotateDegrees(Axis.ZP, state.pitch * state.rz);
         matrix.translate(-state.fx, -state.minY, -state.fz); //minY is always 0
 
+        MobileChunkDrawer.submit(state.sections, matrix.last().pose(), camera.viewRotationMatrix);
         for (MovingBlockRenderState block : state.blocks) {
             matrix.pushPose();
             matrix.translate(block.randomSeedPos.getX(), block.randomSeedPos.getY(), block.randomSeedPos.getZ());
@@ -82,6 +83,7 @@ public class RenderMovingWorld extends EntityRenderer<EntityMovingWorld, RenderM
         public float pitch, yaw, rx, rz, fx, fz;
         public int minY;
         WaterMaskRenderer.Mask waterMask = WaterMaskRenderer.Mask.NONE;
+        List<MobileChunkSection> sections = List.of();
         List<MovingBlockRenderState> blocks = List.of();
         List<MobileChunkRenderer.TileRenderState<?>> tiles = List.of();
     }

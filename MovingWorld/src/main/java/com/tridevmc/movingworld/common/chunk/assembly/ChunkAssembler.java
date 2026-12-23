@@ -36,7 +36,6 @@ public class ChunkAssembler {
             } else {
                 assembleRecursive(result, new HashSet<>(), result.assemblyInteractor, start);
             }
-            checkDimensions(result);
             if (result.movingWorldMarkingBlock == null) {
                 result.resultType = AssembleResult.ResultType.RESULT_MISSING_MARKER;
             } else {
@@ -50,18 +49,6 @@ public class ChunkAssembler {
         }
         result.assemblyInteractor.chunkAssembled(result);
         return result;
-    }
-
-    /**
-     * CompressedChunkData stores each coordinate as a signed byte.
-     */
-    private void checkDimensions(AssembleResult result) throws MovingWorldSizeOverflowException {
-        for (LocatedBlock lb : result.assembledBlocks) {
-            BlockPos pos = lb.pos.subtract(result.offset);
-            if (Math.max(pos.getX(), Math.max(pos.getY(), pos.getZ())) > Byte.MAX_VALUE) {
-                throw new MovingWorldSizeOverflowException();
-            }
-        }
     }
 
     private void assembleIterative(AssembleResult result, MovingWorldAssemblyInteractor assemblyInteractor, BlockPos worldPos) throws MovingWorldSizeOverflowException {

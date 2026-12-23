@@ -59,7 +59,7 @@ public class MovingWorldTileChangeMessage extends Message {
     @Override
     public void handle(Player sender) {
         if (!(sender.level().getEntity(movingWorldId) instanceof EntityMovingWorld movingWorld)
-                || tileData == null || !(movingWorld.getMobileChunk() instanceof MobileChunkClient))
+                || tileData == null || !(movingWorld.getMobileChunk() instanceof MobileChunkClient chunk))
             return;
 
         ListTag list = tileData.getListOrEmpty("tiles");
@@ -72,10 +72,10 @@ public class MovingWorldTileChangeMessage extends Message {
                 BlockEntity tile = movingWorld.getMobileChunk().getBlockEntity(pos);
                 if(tile != null)
                     tile.loadWithComponents(TagValueInput.create(ProblemReporter.DISCARDING, movingWorld.registryAccess(), tileCompound));
+                chunk.getRenderer().markDirty(pos);
             } catch (Exception e){
                 MovingWorldMod.LOG.error("Failed to deserialize a tile that was sent over the wire for a MovingWorld entity", e);
             }
         }
-        ((MobileChunkClient) movingWorld.getMobileChunk()).getRenderer().markDirty();
     }
 }

@@ -7,6 +7,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.fml.LogicalSide;
 
 import java.util.ArrayList;
@@ -37,9 +38,15 @@ public class MobileChunkClient extends MobileChunk {
     }
 
     @Override
-    public void setChunkModified() {
-        super.setChunkModified();
-        this.renderer.markDirty();
+    public boolean addBlockWithState(BlockPos pos, BlockState state) {
+        this.renderer.markDirty(pos);
+        return super.addBlockWithState(pos, state);
+    }
+
+    @Override
+    public boolean setBlockState(BlockPos pos, BlockState state) {
+        this.renderer.markDirty(pos);
+        return super.setBlockState(pos, state);
     }
 
     @Override
