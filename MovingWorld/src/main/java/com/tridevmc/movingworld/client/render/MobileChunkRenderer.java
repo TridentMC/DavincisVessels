@@ -30,9 +30,6 @@ public class MobileChunkRenderer {
     private final Set<SectionPos> dirtySections = new HashSet<>();
     private List<MobileChunkSection> drawnSections = List.of();
     private Settings settings = Settings.current();
-    private int nextLightCheck;
-
-    private static final int FRAMES_PER_LIGHT_CHECK = 30;
 
     public MobileChunkRenderer(MobileChunk mobilechunk) {
         chunk = (MobileChunkClient) mobilechunk;
@@ -46,9 +43,7 @@ public class MobileChunkRenderer {
         }
 
         this.updateSettings();
-        ShipBlockView view = new ShipBlockView(this.chunk);
-        this.compileDirtySections(view);
-        this.updateLight(view);
+        this.compileDirtySections();
 
         state.sections = this.drawnSections;
         state.tiles = this.extractTiles(partialTicks);
@@ -62,28 +57,17 @@ public class MobileChunkRenderer {
         }
     }
 
-    private void compileDirtySections(ShipBlockView view) {
+    private void compileDirtySections() {
         if (this.dirtySections.isEmpty()) {
             return;
         }
 
+        ShipBlockView view = new ShipBlockView(this.chunk);
         for (SectionPos position : this.dirtySections) {
             this.sections.computeIfAbsent(position, MobileChunkSection::new).compile(this.chunk, view, this.settings);
         }
         this.dirtySections.clear();
         this.drawnSections = List.copyOf(this.sections.values());
-    }
-
-    private void updateLight(ShipBlockView view) {
-        int checks = Math.min(this.drawnSections.size(), this.drawnSections.size() / FRAMES_PER_LIGHT_CHECK + 1);
-        for (int i = 0; i < checks; i++) {
-            this.nextLightCheck = (this.nextLightCheck + 1) % this.drawnSections.size();
-            MobileChunkSection section = this.drawnSections.get(this.nextLightCheck);
-            if (section.isLightOutdated(view)) {
-                section.compile(this.chunk, view, this.settings);
-                return;
-            }
-        }
     }
 
     private List<TileRenderState<?>> extractTiles(float partialTicks) {

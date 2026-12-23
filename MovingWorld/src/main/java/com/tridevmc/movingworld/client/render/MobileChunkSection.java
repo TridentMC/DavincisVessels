@@ -27,7 +27,6 @@ public class MobileChunkSection implements AutoCloseable {
     private final SectionPos position;
     private final Map<ChunkSectionLayer, Mesh> meshes = new EnumMap<>(ChunkSectionLayer.class);
     private Optional<TranslucentMesh> translucentMesh = Optional.empty();
-    private int light;
 
     private static final int BUFFER_SIZE = 1 << 16;
 
@@ -37,7 +36,6 @@ public class MobileChunkSection implements AutoCloseable {
 
     public void compile(MobileChunk chunk, ShipBlockView view, MobileChunkRenderer.Settings settings) {
         this.close();
-        this.light = view.sampleLight(this.position);
         ModelBlockRenderer renderer = new ModelBlockRenderer(settings.ambientOcclusion(), true, Minecraft.getInstance().getBlockColors());
         try (ByteBufferBuilder solidBuffer = new ByteBufferBuilder(BUFFER_SIZE);
              ByteBufferBuilder cutoutBuffer = new ByteBufferBuilder(BUFFER_SIZE);
@@ -87,10 +85,6 @@ public class MobileChunkSection implements AutoCloseable {
             pass.setVertexBuffer(0, mesh.vertices().slice());
             pass.drawIndexed(mesh.indexCount(), 1, 0, 0, 0);
         }
-    }
-
-    public boolean isLightOutdated(ShipBlockView view) {
-        return this.light != view.sampleLight(this.position);
     }
 
     @Override
