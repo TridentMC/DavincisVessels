@@ -99,6 +99,8 @@ public abstract class EntityMovingWorld extends Entity implements IEntityWithCom
         }
 
         this.motionYaw = 0F;
+        // Rotation is rounded to steps of 1.4 degrees otherwise, which makes turns jitter.
+        this.setRequiresPrecisePosition(true);
 
         this.layeredBlockVolumeCount = null;
         this.frontDirection = Direction.NORTH;

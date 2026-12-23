@@ -11,7 +11,7 @@ import java.util.ArrayDeque;
 import java.util.Arrays;
 
 final class MovingWorldInterpolation extends AbstractInterpolationHandler {
-    // Three two-tick movement intervals smooth the byte-quantized network yaw.
+    // Covers three two-tick movement intervals.
     private static final int WINDOW = 6;
     private final PositionAndRotation.Mutable target = new PositionAndRotation.Mutable();
     private final Vec3[] positions = new Vec3[WINDOW];

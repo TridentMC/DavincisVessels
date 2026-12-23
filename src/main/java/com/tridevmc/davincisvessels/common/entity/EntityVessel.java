@@ -270,8 +270,7 @@ public class EntityVessel extends EntityMovingWorld implements IElementProvider<
 
     @Override
     protected void applyYawToEntity(Entity entityToUpdate) {
-        Entity rider = entityToUpdate instanceof EntitySeat ? entityToUpdate.getFirstPassenger() : entityToUpdate;
-        if (!level().isClientSide() || !(rider instanceof Player player)) {
+        if (!level().isClientSide() || !(entityToUpdate instanceof Player player)) {
             return;
         }
         // Vessel yaw is counter clockwise.
