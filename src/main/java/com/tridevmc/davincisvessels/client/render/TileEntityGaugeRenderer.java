@@ -48,7 +48,7 @@ public class TileEntityGaugeRenderer implements BlockEntityRenderer<TileGauge, T
                 state.northGaugeAngle = (vessel.tickCount + partialTicks) * 42F + vessel.getYRot(partialTicks) / 3F;
             }
             state.vertGaugeAng = Mth.clamp(((float) vessel.getDeltaMovement().y * 3.6F * 20) / 40F * 360F, -90F, 90F);
-            height += (float) vessel.getY(partialTicks);
+            height += (float) vessel.getPosition(partialTicks).y;
         }
         state.heightGaugeLongAng = -height / 10F * 360F;
         state.heightGaugeShortAng = state.heightGaugeLongAng / 10F;

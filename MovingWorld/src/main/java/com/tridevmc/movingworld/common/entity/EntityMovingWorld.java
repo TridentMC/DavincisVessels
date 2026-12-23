@@ -269,6 +269,11 @@ public abstract class EntityMovingWorld extends Entity implements IEntityWithCom
     }
 
     @Override
+    public boolean fudgePositionAfterSizeChange(EntityDimensions previousDimensions) {
+        return false; // Vanilla recenters small entities when they grow, which would drop the blocks out of place.
+    }
+
+    @Override
     public EntityDimensions getDimensions(Pose pose) {
         return this.size == null ? super.getDimensions(pose) : this.size;
     }
@@ -323,6 +328,19 @@ public abstract class EntityMovingWorld extends Entity implements IEntityWithCom
         List<AABB> boxes = this.getPotentialCollisions(collisionBox, move);
         potentialHits.forEach(v -> boxes.addAll(v.toAabbs()));
         return collisionBox.getCollisionResult(boxes, move);
+    }
+
+    @Override
+    public boolean canBeCollidedWith(@Nullable Entity other) {
+        return true;
+    }
+
+    @Override
+    public void push(Entity entity) {
+        // Moving worlds barely slow down, being shoved by everyone nearby would send them flying.
+        if (entity instanceof EntityMovingWorld) {
+            super.push(entity);
+        }
     }
 
     @Override
@@ -648,7 +666,7 @@ public abstract class EntityMovingWorld extends Entity implements IEntityWithCom
 
     @Override
     public Vec3 getDismountLocationForPassenger(LivingEntity passenger) {
-        return passenger.position();
+        return new Vec3(passenger.getX(), this.getBoundingBox().maxY, passenger.getZ());
     }
 
     public double getMountedYOffset() {

@@ -44,6 +44,7 @@ import net.minecraft.world.level.entity.EntityTypeTest;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.lighting.LevelLightEngine;
+import net.minecraft.world.level.lighting.LightEngine;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.storage.LevelData;
@@ -708,7 +709,7 @@ public abstract class MobileChunk implements LevelAccessor {
 
     @Override
     public int getBrightness(LightLayer type, BlockPos pos) {
-        return this.world.getBrightness(type, this.entityMovingWorld.blockPosition());
+        return type == LightLayer.SKY ? LightEngine.MAX_LEVEL : 0;
     }
 
     @Override

@@ -13,7 +13,6 @@ import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.lighting.LevelLightEngine;
-import net.minecraft.world.level.lighting.LightEngine;
 import net.minecraft.world.level.material.FluidState;
 
 public class ShipBlockView implements BlockAndTintGetter {
@@ -33,7 +32,7 @@ public class ShipBlockView implements BlockAndTintGetter {
 
     @Override
     public int getBrightness(LightLayer layer, BlockPos pos) {
-        return layer == LightLayer.SKY ? LightEngine.MAX_LEVEL : 0;
+        return this.chunk.getBrightness(layer, pos);
     }
 
     @Override

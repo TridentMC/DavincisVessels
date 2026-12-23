@@ -208,9 +208,9 @@ public class EntityVessel extends EntityMovingWorld implements IElementProvider<
                     if (!level().isClientSide() && isFlying()) {
                         driftCooldown = 20 * 6;
                         EntityParachute parachute = new EntityParachute(level(), this, riderDestination);
-                        if (level().addFreshEntity(parachute)) {
+                        if (hasRoomBelow(parachute) && level().addFreshEntity(parachute)) {
+                            prevRiddenByEntity.setShiftKeyDown(false); // Nobody can mount while sneaking.
                             prevRiddenByEntity.startRiding(parachute);
-                            prevRiddenByEntity.setShiftKeyDown(false);
                         }
                     }
                 }
@@ -226,6 +226,12 @@ public class EntityVessel extends EntityMovingWorld implements IElementProvider<
             handlePlayerControl();
             prevRiddenByEntity = getControllingPassenger();
         }
+    }
+
+    private boolean hasRoomBelow(EntityParachute parachute) {
+        AABB start = parachute.getBoundingBox();
+        AABB belowHull = start.move(0, getY() - 2 - start.minY, 0);
+        return level().noBlockCollision(parachute, start.minmax(belowHull));
     }
 
     public BlockPos getPilotSeat() {
