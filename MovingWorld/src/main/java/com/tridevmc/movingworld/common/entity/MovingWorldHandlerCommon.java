@@ -6,8 +6,6 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.state.BlockState;
 
-import java.util.Set;
-
 public abstract class MovingWorldHandlerCommon {
 
     public MovingWorldHandlerCommon(EntityMovingWorld entityMovingWorld) {
@@ -40,14 +38,14 @@ public abstract class MovingWorldHandlerCommon {
         }
 
         movingWorld.setSize(Math.max(chunk.maxX() - chunk.minX(), chunk.maxZ() - chunk.minZ()), chunk.maxY() - chunk.minY());
-        Set<BlockPos> outside = movingWorld.fillAirBlocks(new BlockPos(-1, -1, -1));
+        movingWorld.fillAirBlocks(new BlockPos(-1, -1, -1));
 
         movingWorld.setLayeredBlockVolumeCount(new int[chunk.maxY() - chunk.minY()]);
         for (int y = 0; y < movingWorld.getLayeredBlockVolumeCount().length; y++) {
             for (int i = chunk.minX(); i < chunk.maxX(); i++) {
                 for (int j = chunk.minZ(); j < chunk.maxZ(); j++) {
                     BlockPos pos = new BlockPos(i, y + chunk.minY(), j);
-                    if (chunk.isBlockTakingWaterVolume(pos) || !outside.contains(pos)) {
+                    if (chunk.isBlockTakingWaterVolume(pos)) {
                         int[] layeredBlockVolCount = movingWorld.getLayeredBlockVolumeCount();
                         layeredBlockVolCount[y]++;
                         movingWorld.setLayeredBlockVolumeCount(layeredBlockVolCount);

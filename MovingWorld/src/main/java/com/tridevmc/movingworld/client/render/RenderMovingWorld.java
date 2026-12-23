@@ -15,6 +15,8 @@ import net.minecraft.world.phys.AABB;
 import java.util.List;
 
 public class RenderMovingWorld extends EntityRenderer<EntityMovingWorld, RenderMovingWorld.State> {
+    private final WaterMaskRenderer waterMask = new WaterMaskRenderer();
+
     public RenderMovingWorld(EntityRendererProvider.Context renderManager) {
         super(renderManager);
         shadowRadius = 1F;
@@ -38,6 +40,7 @@ public class RenderMovingWorld extends EntityRenderer<EntityMovingWorld, RenderM
         state.minY = entity.getMobileChunk().minY();
 
         ((MobileChunkClient) entity.getMobileChunk()).getRenderer().extract(state, partialTicks);
+        this.waterMask.extract(entity, state);
     }
 
     public void renderVehicle(State state, PoseStack matrix, SubmitNodeCollector collector, CameraRenderState camera) {
@@ -65,6 +68,7 @@ public class RenderMovingWorld extends EntityRenderer<EntityMovingWorld, RenderM
     @Override
     public void submit(State state, PoseStack matrix, SubmitNodeCollector collector, CameraRenderState camera) {
         renderVehicle(state, matrix, collector, camera);
+        this.waterMask.submit(state, matrix, collector);
         super.submit(state, matrix, collector, camera);
     }
 
@@ -77,6 +81,8 @@ public class RenderMovingWorld extends EntityRenderer<EntityMovingWorld, RenderM
         public int entityId;
         public float pitch, yaw, rx, rz, fx, fz;
         public int minY;
+        public float waterHeight;
+        List<WaterMaskRenderer.Strip> waterStrips = List.of();
         List<MovingBlockRenderState> blocks = List.of();
         List<MobileChunkRenderer.TileRenderState<?>> tiles = List.of();
     }

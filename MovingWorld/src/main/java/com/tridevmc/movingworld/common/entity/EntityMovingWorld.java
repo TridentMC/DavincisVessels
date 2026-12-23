@@ -760,7 +760,7 @@ public abstract class EntityMovingWorld extends Entity implements IEntityWithCom
     /**
      * Finds the positions around the hull that outside air can reach. It never spreads downwards, so an open hull keeps its air.
      */
-    protected Set<BlockPos> fillAirBlocks(BlockPos start) {
+    protected void fillAirBlocks(BlockPos start) {
         Set<BlockPos> set = new HashSet<>();
         Deque<BlockPos> open = new ArrayDeque<>();
         open.add(start);
@@ -780,7 +780,7 @@ public abstract class EntityMovingWorld extends Entity implements IEntityWithCom
                 open.add(pos.offset(0, 0, 1));
             }
         }
-        return set;
+        this.mobileChunk.setOutsideBlocks(set);
     }
 
     public void setRiderDestination(Direction frontDirection, BlockPos riderDestination) {

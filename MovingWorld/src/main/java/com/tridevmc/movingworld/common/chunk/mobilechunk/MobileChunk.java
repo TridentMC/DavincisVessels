@@ -62,6 +62,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.function.Predicate;
 
 public abstract class MobileChunk implements LevelAccessor {
@@ -81,6 +82,7 @@ public abstract class MobileChunk implements LevelAccessor {
     private boolean boundsInit;
     private BlockPos minBounds;
     private BlockPos maxBounds;
+    private Set<BlockPos> outsideBlocks;
     private int blockCount;
     private Holder<Biome> creationSpotBiome;
     private HashBiMap<BlockPos, AABB> boundingBoxes;
@@ -584,7 +586,21 @@ public abstract class MobileChunk implements LevelAccessor {
 
     public boolean isBlockTakingWaterVolume(BlockPos pos) {
         BlockState blockState = this.getBlockState(pos);
-        return !blockState.isAir();
+        return !blockState.isAir() || this.isEnclosed(pos);
+    }
+
+    /**
+     * Whether the hull keeps outside air, and so water, away from the position.
+     */
+    public boolean isEnclosed(BlockPos pos) {
+        return this.outsideBlocks != null && !this.outsideBlocks.contains(pos)
+                && pos.getX() >= this.minX() && pos.getX() < this.maxX()
+                && pos.getY() >= this.minY() && pos.getY() < this.maxY()
+                && pos.getZ() >= this.minZ() && pos.getZ() < this.maxZ();
+    }
+
+    public void setOutsideBlocks(Set<BlockPos> outsideBlocks) {
+        this.outsideBlocks = outsideBlocks;
     }
 
     @Override
