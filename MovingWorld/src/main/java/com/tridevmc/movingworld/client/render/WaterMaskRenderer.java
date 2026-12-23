@@ -14,6 +14,7 @@ import net.minecraft.client.renderer.rendertype.RenderTypes;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.core.BlockPos;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.util.Mth;
 import net.minecraft.util.Unit;
 import net.minecraft.world.level.Level;
@@ -40,7 +41,7 @@ public class WaterMaskRenderer {
             return Mask.NONE;
         }
 
-        float height = (float) (surface.getAsDouble() - state.y) + OFFSET;
+        float height = (float) (surface.getAsDouble() - state.position.y) + OFFSET;
         return new Mask(height, this.findStrips(entity.getMobileChunk(), state, height));
     }
 
@@ -52,7 +53,7 @@ public class WaterMaskRenderer {
             matrix.translate(strip.x(), 0, strip.z());
             matrix.scale(1, 1, strip.length());
             collector.submitModel(this.sheet, Unit.INSTANCE, matrix, TextureAtlas.LOCATION_BLOCKS,
-                    state.lightCoords, OverlayTexture.NO_OVERLAY, 0);
+                    LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, 0);
             matrix.popPose();
         }
         matrix.popPose();

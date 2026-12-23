@@ -19,8 +19,8 @@ import com.tridevmc.davincisvessels.client.render.TileEntityGaugeRenderer;
 import com.tridevmc.davincisvessels.client.render.TileEntityHelmRenderer;
 import com.tridevmc.davincisvessels.common.CommonProxy;
 import com.tridevmc.davincisvessels.common.content.DavincisVesselsContent;
-import com.tridevmc.movingworld.client.render.RenderMovingWorld;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.renderer.entity.NoopRenderer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.AbstractContainerMenu;
@@ -52,7 +52,7 @@ public class ClientProxy extends CommonProxy {
 
     private void registerRenderers(EntityRenderersEvent.RegisterRenderers e) {
         DavincisVesselsContent content = DavincisVesselsMod.CONTENT;
-        e.registerEntityRenderer(content.entityVessel, RenderMovingWorld::new);
+        e.registerEntityRenderer(content.entityVessel, NoopRenderer::new);
         e.registerEntityRenderer(content.entityParachute, RenderParachute::new);
         e.registerEntityRenderer(content.entitySeat, RenderSeat::new);
         e.registerBlockEntityRenderer(content.tileGauge, c -> new TileEntityGaugeRenderer());
