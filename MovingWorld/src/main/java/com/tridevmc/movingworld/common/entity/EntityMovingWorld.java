@@ -57,6 +57,7 @@ import net.neoforged.neoforge.entity.IEntityWithComplexSpawn;
 import org.jspecify.annotations.Nullable;
 
 import java.util.ArrayDeque;
+import java.util.Arrays;
 import java.util.Deque;
 import java.util.HashSet;
 import java.util.List;
@@ -64,6 +65,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.IntStream;
 import javax.annotation.Nonnull;
 
 /**
@@ -84,6 +86,7 @@ public abstract class EntityMovingWorld extends Entity implements IEntityWithCom
     protected int[] layeredBlockVolumeCount;
 
     private EntityDimensions size = EntityDimensions.scalable(1, 1);
+    private MovingWorldLayer[] layers = {};
     private int disassembleTimer = 100;
     private MobileChunk mobileChunk;
     private MovingWorldInfo info;
@@ -244,6 +247,9 @@ public abstract class EntityMovingWorld extends Entity implements IEntityWithCom
 
     public void updateBoundingBox() {
         this.setBoundingBox(this.makeBoundingBox(this.position()));
+        for (MovingWorldLayer layer : this.layers) {
+            layer.updateBoundingBox();
+        }
     }
 
     @Override
@@ -330,8 +336,25 @@ public abstract class EntityMovingWorld extends Entity implements IEntityWithCom
     }
 
     @Override
-    public boolean canBeCollidedWith(@Nullable Entity other) {
+    public boolean isMultipartEntity() {
         return true;
+    }
+
+    @Override
+    public MovingWorldLayer[] getParts() {
+        if (this.layers.length == 0) {
+            this.updateLayers();
+        }
+        return this.layers;
+    }
+
+    private void updateLayers() {
+        this.layers = IntStream.range(this.mobileChunk.minY(), this.mobileChunk.maxY())
+                .mapToObj(this.mobileChunk::getLayerBounds)
+                .filter(Objects::nonNull)
+                .map(bounds -> bounds.move(-this.mobileChunk.getCenterX(), -this.mobileChunk.minY(), -this.mobileChunk.getCenterZ()))
+                .map(bounds -> new MovingWorldLayer(this, bounds))
+                .toArray(MovingWorldLayer[]::new);
     }
 
     @Override
@@ -664,7 +687,14 @@ public abstract class EntityMovingWorld extends Entity implements IEntityWithCom
 
     @Override
     public Vec3 getDismountLocationForPassenger(LivingEntity passenger) {
-        return new Vec3(passenger.getX(), this.getBoundingBox().maxY, passenger.getZ());
+        double y = passenger.getY();
+        for (MovingWorldLayer layer : this.getParts()) {
+            AABB box = passenger.getDimensions(Pose.STANDING).makeBoundingBox(passenger.getX(), y, passenger.getZ());
+            if (layer.getBoundingBox().intersects(box)) {
+                y = layer.getBoundingBox().maxY;
+            }
+        }
+        return new Vec3(passenger.getX(), y, passenger.getZ());
     }
 
     public double getMountedYOffset() {
@@ -917,6 +947,7 @@ public abstract class EntityMovingWorld extends Entity implements IEntityWithCom
         CompressedChunkData compressedChunkData = new CompressedChunkData(this.mobileChunk, true);
         compressedChunkData.writeTo(data);
 
+        data.writeVarIntArray(Arrays.stream(this.getParts()).mapToInt(Entity::getId).toArray());
         this.writeMovingWorldSpawnData(data);
     }
 
@@ -948,6 +979,11 @@ public abstract class EntityMovingWorld extends Entity implements IEntityWithCom
 
         CompressedChunkData chunkData = new CompressedChunkData(data);
         chunkData.loadBlocks(this.mobileChunk);
+
+        int[] layerIds = data.readVarIntArray();
+        for (int i = 0; i < layerIds.length; i++) {
+            this.getParts()[i].setId(layerIds[i]);
+        }
 
         this.mobileChunk.onChunkLoad();
         this.readMovingWorldSpawnData(data);

@@ -229,6 +229,18 @@ public abstract class MobileChunk implements LevelAccessor {
         return this.maxBounds.getZ();
     }
 
+    @Nullable
+    public AABB getLayerBounds(int y) {
+        AABB bounds = null;
+        for (BlockPos pos : BlockPos.betweenClosed(this.minX(), y, this.minZ(), this.maxX() - 1, y, this.maxZ() - 1)) {
+            if (!this.isAirBlock(pos)) {
+                AABB block = new AABB(pos);
+                bounds = bounds == null ? block : bounds.minmax(block);
+            }
+        }
+        return bounds;
+    }
+
     public Holder<Biome> getCreationSpotBiome() {
         return this.creationSpotBiome;
     }

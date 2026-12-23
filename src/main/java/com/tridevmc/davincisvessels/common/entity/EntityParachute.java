@@ -1,6 +1,7 @@
 package com.tridevmc.davincisvessels.common.entity;
 
 import com.tridevmc.davincisvessels.DavincisVesselsMod;
+import com.tridevmc.movingworld.common.entity.MovingWorldLayer;
 import com.tridevmc.movingworld.common.util.Vec3dMod;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -69,6 +70,11 @@ public class EntityParachute extends Entity {
             this.setDeltaMovement(this.getDeltaMovement().subtract(0, 0.025D, 0));
 
         move(MoverType.SELF, this.getDeltaMovement());
+    }
+
+    @Override
+    public boolean canCollideWith(Entity entity) {
+        return !(entity instanceof MovingWorldLayer) && super.canCollideWith(entity);
     }
 
     @Override

@@ -4,6 +4,7 @@ import com.google.common.collect.Maps;
 import com.tridevmc.movingworld.client.render.MobileChunkRenderer;
 import com.tridevmc.movingworld.common.entity.EntityMovingWorld;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -11,6 +12,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.fml.LogicalSide;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 
@@ -25,6 +27,13 @@ public class MobileChunkClient extends MobileChunk {
 
     public MobileChunkRenderer getRenderer() {
         return this.renderer;
+    }
+
+    @Override
+    public void onChunkLoad() {
+        super.onChunkLoad();
+        ClientLevel level = (ClientLevel) this.entityMovingWorld.level();
+        level.dragonParts().addAll(Arrays.asList(this.entityMovingWorld.getParts()));
     }
 
     @Override
