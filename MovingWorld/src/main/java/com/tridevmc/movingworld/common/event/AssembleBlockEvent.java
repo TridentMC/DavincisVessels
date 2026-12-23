@@ -10,4 +10,5 @@ public class AssembleBlockEvent extends Event {
     public AssembleBlockEvent(LocatedBlock block) {
         this.block = block;
     }
+
 }

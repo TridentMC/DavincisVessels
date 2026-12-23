@@ -1,49 +1,85 @@
 package com.tridevmc.movingworld.common.util;
 
+import com.tridevmc.movingworld.common.chunk.LocatedBlock;
 import com.tridevmc.movingworld.common.chunk.mobilechunk.MobileChunk;
-
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
-import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.block.AirBlock;
+import net.minecraft.world.level.block.state.BlockState;
 
-import java.util.ArrayDeque;
-import java.util.HashSet;
-import java.util.Objects;
+import java.util.ArrayList;
+import java.util.Iterator;
 
-public final class FloodFiller {
-    public static boolean canSubmerge(MobileChunk hull) {
-        var occupied = new HashSet<BlockPos>();
-        for (var part : hull.parts()) occupied.add(part.pos);
-        var box = BoundingBox.encapsulatingPositions(occupied).orElseThrow();
-        var outside = new ArrayDeque<BlockPos>();
-        var visited = new HashSet<>(occupied);
-        var directions = Direction.values();
-        for (var direction : directions) {
-            var start = new BlockPos(box.minX(), box.minY(), box.minZ());
-            var end = new BlockPos(box.maxX(), box.maxY(), box.maxZ());
-            var axis = direction.getAxis();
-            if (Objects.equals(direction.getAxisDirection(), Direction.AxisDirection.POSITIVE)) {
-                start = new BlockPos(Objects.equals(axis, Direction.Axis.X) ? box.maxX() : box.minX(),
-                        Objects.equals(axis, Direction.Axis.Y) ? box.maxY() : box.minY(),
-                        Objects.equals(axis, Direction.Axis.Z) ? box.maxZ() : box.minZ());
-            } else {
-                end = new BlockPos(Objects.equals(axis, Direction.Axis.X) ? box.minX() : box.maxX(),
-                        Objects.equals(axis, Direction.Axis.Y) ? box.minY() : box.maxY(),
-                        Objects.equals(axis, Direction.Axis.Z) ? box.minZ() : box.maxZ());
-            }
-            for (var edge : BlockPos.betweenClosed(start, end)) {
-                if (visited.add(edge.immutable())) outside.add(edge.immutable());
-                if (outside.size() * 10 >= occupied.size() * 3) return false;
-            }
-        }
-        while (!outside.isEmpty()) {
-            if ((visited.size() - occupied.size()) * 10 >= occupied.size() * 3) return false;
-            var pos = outside.remove();
-            for (var direction : directions) {
-                var next = pos.relative(direction);
-                if (box.isInside(next) && visited.add(next)) outside.add(next);
-            }
-        }
-        return true;
+/**
+ * Flood fill algorithm for finding if something is water tight.
+ */
+
+public class FloodFiller {
+
+    private LocatedBlockList lbList = new LocatedBlockList();
+
+    /**
+     * @return amount of blocks that were filled in.
+     */
+    public LocatedBlockList floodFillMobileChunk(MobileChunk mobileChunk) {
+        lbList = new LocatedBlockList();
+
+        fillCoord(mobileChunk, mobileChunk.maxX() / 2, mobileChunk.maxY() + 1, mobileChunk.maxZ() / 2); // We start just outside of the bounds, this is so we don't start filling inside a room or something.
+        cleanList(mobileChunk); // Clean the list of any out of bounds stuff.
+
+        return lbList;
     }
+
+    /**
+     * Cleans the list of all the blocks outside of bounds.
+     */
+    private void cleanList(MobileChunk mobileChunk) {
+        Iterator<LocatedBlock> lbIterator = lbList.iterator();
+
+        while (lbIterator.hasNext()) {
+            BlockPos lbPos = lbIterator.next().pos;
+
+            if (lbPos.getX() > (mobileChunk.maxX() - 1) || lbPos.getX() < mobileChunk.minX() ||
+                    lbPos.getY() > (mobileChunk.maxY() - 1) || lbPos.getY() < mobileChunk.minY() ||
+                    lbPos.getZ() > (mobileChunk.maxZ() - 1) || lbPos.getZ() < mobileChunk.minZ()
+            ) {
+                lbIterator.remove();
+            }
+        }
+    }
+
+    private void fillCoord(MobileChunk mobileChunk, int startX, int startY, int startZ) {
+        ArrayList<BlockPos> posStack = new ArrayList<>();
+        posStack.add(new BlockPos(startX, startY, startZ));
+
+        while (!posStack.isEmpty()) {
+            BlockPos pos = posStack.get(posStack.size() - 1);
+            posStack.remove(posStack.size() - 1);
+            BlockState state = mobileChunk.getBlockState(pos);
+            int x = pos.getX();
+            int y = pos.getY();
+            int z = pos.getZ();
+
+            if (state == null || state.getBlock() instanceof AirBlock) {
+                if (x > mobileChunk.maxX() || x < mobileChunk.minX() - 1 ||
+                        y > mobileChunk.maxY() + 1 || y < mobileChunk.minY() - 1 ||
+                        z > mobileChunk.maxZ() || z < mobileChunk.minZ() - 1
+                ) {
+                    continue;
+                }
+
+                if (lbList.containsLBOfPos(pos))
+                    continue;
+
+                lbList.add(new LocatedBlock(mobileChunk.getBlockState(pos), pos));
+
+                posStack.add(pos.offset(1, 0, 0));
+                posStack.add(pos.offset(0, 1, 0));
+                posStack.add(pos.offset(0, 0, 1));
+                posStack.add(pos.offset(-1, 0, 0));
+                posStack.add(pos.offset(0, -1, 0));
+                posStack.add(pos.offset(0, 0, -1));
+            }
+        }
+    }
+
 }

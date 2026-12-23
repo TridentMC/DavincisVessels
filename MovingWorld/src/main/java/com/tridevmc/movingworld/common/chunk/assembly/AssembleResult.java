@@ -1,23 +1,32 @@
 package com.tridevmc.movingworld.common.chunk.assembly;
 
+import com.tridevmc.movingworld.MovingWorldMod;
 import com.tridevmc.movingworld.common.chunk.LocatedBlock;
 import com.tridevmc.movingworld.common.chunk.MovingWorldAssemblyInteractor;
-import com.tridevmc.movingworld.common.chunk.mobilechunk.MobileChunk;
-
+import com.tridevmc.movingworld.common.entity.EntityMovingWorld;
+import com.tridevmc.movingworld.common.tile.TileMovingMarkingBlock;
+import com.tridevmc.movingworld.common.util.LocatedBlockList;
+import com.tridevmc.movingworld.common.util.MaterialDensity;
+import io.netty.buffer.ByteBuf;
 import net.minecraft.core.BlockPos;
-import net.minecraft.server.level.ServerLevel;
+import net.minecraft.core.Direction;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.ArrayList;
-import java.util.List;
-import java.util.Objects;
-import java.util.Optional;
+import java.util.HashMap;
+import java.util.Map;
 
 public class AssembleResult {
 
-    public final List<LocatedBlock> assembledBlocks = new ArrayList<>();
+    public final LocatedBlockList assembledBlocks = new LocatedBlockList();
+    static final int WORLD_FLAGS = Block.UPDATE_CLIENTS | Block.UPDATE_SKIP_ALL_SIDEEFFECTS;
+
     public BlockPos offset;
     public MovingWorldAssemblyInteractor assemblyInteractor;
     LocatedBlock movingWorldMarkingBlock;
@@ -26,6 +35,35 @@ public class AssembleResult {
     int tileEntityCount;
     float mass;
 
+    public AssembleResult(ResultType resultCode, ByteBuf buf) {
+        this.resultType = resultCode;
+        if (resultCode == ResultType.RESULT_NONE) return;
+        blockCount = buf.readInt();
+        tileEntityCount = buf.readInt();
+        mass = buf.readFloat();
+    }
+
+    public AssembleResult(CompoundTag tag, Level world) {
+        resultType = ResultType.fromByte(tag.getByteOr("res", (byte) 0));
+        blockCount = tag.getIntOr("blockc", 0);
+        tileEntityCount = tag.getIntOr("tec", 0);
+        mass = tag.getFloatOr("mass", 0);
+        offset = new BlockPos(tag.getIntOr("xO", 0),
+                tag.getIntOr("yO", 0),
+                tag.getIntOr("zO", 0));
+        if (tag.contains("list")) {
+            ListTag list = tag.getListOrEmpty("list");
+            for (int i = 0; i < list.size(); i++) {
+                CompoundTag comp = list.getCompoundOrEmpty(i);
+                assembledBlocks.add(new LocatedBlock(comp, world));
+            }
+        }
+        if (tag.contains("marker")) {
+            CompoundTag comp = tag.getCompoundOrEmpty("marker");
+            movingWorldMarkingBlock = new LocatedBlock(comp, world);
+        }
+    }
+
     AssembleResult() {
         clear();
     }
@@ -33,10 +71,10 @@ public class AssembleResult {
     void assembleBlock(LocatedBlock lb) {
         assembledBlocks.add(lb);
         blockCount = assembledBlocks.size();
-        if (Objects.nonNull(lb.tile)) {
+        if (lb.tile != null) {
             tileEntityCount++;
         }
-        mass += assemblyInteractor.getBlockMass(lb);
+        mass += MaterialDensity.getDensity(lb.state);
         offset = new BlockPos(Math.min(offset.getX(), lb.pos.getX()),
                 Math.min(offset.getY(), lb.pos.getY()),
                 Math.min(offset.getZ(), lb.pos.getZ()));
@@ -46,42 +84,117 @@ public class AssembleResult {
         resultType = ResultType.RESULT_NONE;
         movingWorldMarkingBlock = null;
         assembledBlocks.clear();
-        blockCount = tileEntityCount = 0;
-        mass = 0;
         offset = BlockPos.ZERO;
     }
 
-    public MobileChunk getMobileChunk(ServerLevel world) {
-        var parts = new ArrayList<LocatedBlock>(blockCount);
-        for (LocatedBlock lb : assembledBlocks) {
-            var data = Optional.ofNullable(world.getBlockEntity(lb.pos))
-                    .map(tile -> tile.saveWithFullMetadata(world.registryAccess()));
-            parts.add(new LocatedBlock(lb.pos.subtract(movingWorldMarkingBlock.pos), world.getBlockState(lb.pos), data));
+    public EntityMovingWorld getEntity(Level world, EntityMovingWorld entity) {
+        if (!isOK()) return null;
+
+        if (entity == null) {
+            MovingWorldMod.LOG.error("A null movingWorld was attempted!");
+            return null;
         }
-        return new MobileChunk(parts);
+
+        Direction facing = assemblyInteractor.getFrontDirection(movingWorldMarkingBlock);
+        BlockPos riderDestination = new BlockPos(movingWorldMarkingBlock.pos.getX() - offset.getX(), movingWorldMarkingBlock.pos.getY() - offset.getY(), movingWorldMarkingBlock.pos.getZ() - offset.getZ());
+
+        entity.setRiderDestination(facing, riderDestination);
+        entity.getMobileChunk().setCreationSpotBiome(world.getBiome(movingWorldMarkingBlock.pos));
+
+        Map<BlockPos, CompoundTag> tileData = new HashMap<>();
+        for (LocatedBlock lb : assembledBlocks) {
+            BlockEntity tile = world.getBlockEntity(lb.pos);
+            if (tile != null) {
+                tileData.put(lb.pos, tile.saveWithFullMetadata(world.registryAccess()));
+            }
+        }
+
+        ArrayList<LocatedBlockList> separatedLbLists = assembledBlocks.getSortedAssemblyBlocks();
+
+        try {
+            for (LocatedBlockList locatedBlockList : separatedLbLists) {
+                if (locatedBlockList != null && !locatedBlockList.isEmpty()) {
+                    setWorldBlocksToAir(world, entity, locatedBlockList);
+                }
+            }
+        } catch (Exception e) {
+            resultType = ResultType.RESULT_ERROR_OCCURED;
+            restoreWorldBlocks(world, tileData);
+            MovingWorldMod.LOG.error("Result code: RESULT ERROR OCCURRED was reached when attempting to getEntity from assembly result. Printing stacktrace...");
+            MovingWorldMod.LOG.error(e.getMessage(), e);
+            return null;
+        }
+
+        entity.getMobileChunk().setChunkModified();
+        entity.getMobileChunk().onChunkLoad();
+        entity.snapTo(offset.getX() + entity.getMobileChunk().getCenterX(), offset.getY(), offset.getZ() + entity.getMobileChunk().getCenterZ(), 0F, 0F);
+        entity.assembleResultEntity();
+
+        return entity;
     }
 
-    public boolean setWorldBlocksToAir(ServerLevel level, MobileChunk chunk) {
-        BlockPos origin = movingWorldMarkingBlock.pos;
-        for (var block : chunk.parts()) {
-            var pos = origin.offset(block.pos);
-            if (!level.hasChunkAt(pos) || !Objects.equals(level.getBlockState(pos), block.state)) return false;
-            if (block.state.hasBlockEntity() && !Objects.equals(block.data, Optional.ofNullable(level.getBlockEntity(pos))
-                    .map(tile -> tile.saveWithFullMetadata(level.registryAccess())))) return false;
-        }
-        int flags = Block.UPDATE_CLIENTS | Block.UPDATE_SKIP_ALL_SIDEEFFECTS;
-        for (int i = 0; i < chunk.parts().size(); i++) {
-            var block = chunk.parts().get(i);
-            var pos = origin.offset(block.pos);
-            if (level.setBlock(pos, block.state.getFluidState().createLegacyBlock(), flags)) continue;
-            for (int j = i - 1; j >= 0; j--) {
-                var removed = chunk.parts().get(j);
-                removed.place(level, origin.offset(removed.pos));
+    private void restoreWorldBlocks(Level world, Map<BlockPos, CompoundTag> tileData) {
+        for (LocatedBlock lb : assembledBlocks) {
+            world.setBlock(lb.pos, lb.state, WORLD_FLAGS);
+            CompoundTag tag = tileData.get(lb.pos);
+            if (tag != null) {
+                world.setBlockEntity(BlockEntity.loadStatic(lb.pos, lb.state, tag, world.registryAccess()));
             }
-            return false;
         }
-        chunk.updateNeighbors(level, origin);
-        return true;
+    }
+
+    public void setWorldBlocksToAir(Level world, EntityMovingWorld entityMovingWorld, LocatedBlockList locatedBlocks) {
+
+        boolean setFluids = false;
+
+        LocatedBlockList setAirState2 = new LocatedBlockList();
+
+        if (movingWorldMarkingBlock != null && movingWorldMarkingBlock.tile instanceof TileMovingMarkingBlock
+                && ((TileMovingMarkingBlock) movingWorldMarkingBlock.tile).removedFluidBlocks != null &&
+                !((TileMovingMarkingBlock) movingWorldMarkingBlock.tile).removedFluidBlocks.isEmpty()) {
+
+            setFluids = true;
+        }
+
+        BlockEntity tileentity;
+        BlockPos iPos;
+        for (LocatedBlock lb : locatedBlocks) {
+            iPos = new BlockPos(lb.pos.getX() - offset.getX(), lb.pos.getY() - offset.getY(), lb.pos.getZ() - offset.getZ());
+
+            tileentity = lb.tile;
+            if (tileentity == null && lb.state.hasBlockEntity()) {
+                tileentity = world.getBlockEntity(lb.pos);
+            }
+            if (entityMovingWorld.getMobileChunk().addBlockWithState(iPos, lb.state)) {
+                setAirState2.add(lb);
+
+                entityMovingWorld.getMobileChunk().setBlockEntity(iPos, tileentity);
+                if (lb.tile != null && movingWorldMarkingBlock.tile != null && lb.pos.equals(movingWorldMarkingBlock.pos)) {
+                    entityMovingWorld.getMobileChunk().marker = new LocatedBlock(lb.state, entityMovingWorld.getMobileChunk().getBlockEntity(iPos), iPos);
+                }
+            }
+        }
+
+        for (LocatedBlock lb : setAirState2) {
+            world.setBlock(lb.pos, Blocks.AIR.defaultBlockState(), WORLD_FLAGS);
+            world.removeBlockEntity(lb.pos);
+        }
+
+        for (LocatedBlock lb : locatedBlocks) {
+            world.updateNeighborsAt(lb.pos, lb.state.getBlock());
+        }
+
+        if (setFluids) {
+            ((TileMovingMarkingBlock) movingWorldMarkingBlock.tile).removedFluidBlocks.stream()
+                    .filter(fluid -> fluid != null && world.isEmptyBlock(fluid.pos))
+                    .forEach(fluid -> world.setBlock(fluid.pos, fluid.state, 2));
+
+            ((TileMovingMarkingBlock) movingWorldMarkingBlock.tile).removedFluidBlocks.stream()
+                    .filter(fluid -> fluid != null && world.isEmptyBlock(fluid.pos))
+                    .forEach(fluid -> world.setBlock(fluid.pos, fluid.state, 3));
+        }
+
+
     }
 
     public ResultType getType() {
@@ -89,7 +202,7 @@ public class AssembleResult {
     }
 
     public boolean isOK() {
-        return Objects.equals(resultType, ResultType.RESULT_OK) || Objects.equals(resultType, ResultType.RESULT_OK_WITH_WARNINGS);
+        return resultType == ResultType.RESULT_OK || resultType == ResultType.RESULT_OK_WITH_WARNINGS;
     }
 
     public LocatedBlock getMovingWorldMarker() {
@@ -111,31 +224,106 @@ public class AssembleResult {
     public void checkConsistent(Level world) {
         boolean warn = false;
         for (LocatedBlock lb : assembledBlocks) {
-            if (!world.hasChunkAt(lb.pos) || !world.getWorldBorder().isWithinBounds(lb.pos)) {
-                resultType = ResultType.RESULT_INCONSISTENT;
-                return;
-            }
             BlockState blockState = world.getBlockState(lb.pos);
             Block block = blockState.getBlock();
-            if (!Objects.equals(block, lb.state.getBlock())
-                    || blockState.hasBlockEntity() && Objects.isNull(world.getBlockEntity(lb.pos))) {
+            if (block != lb.state.getBlock()) {
                 resultType = ResultType.RESULT_INCONSISTENT;
                 return;
             }
-            if (!Objects.equals(blockState, lb.state)) {
-                var current = new LocatedBlock(blockState, world.getBlockEntity(lb.pos), lb.pos);
-                if (assemblyInteractor.isBlockAllowed(world, current).justCancel) {
-                    resultType = ResultType.RESULT_INCONSISTENT;
-                    return;
-                }
+            if (blockState != lb.state) {
                 warn = true;
             }
         }
         resultType = warn ? ResultType.RESULT_OK_WITH_WARNINGS : ResultType.RESULT_OK;
     }
 
+    public void writeNBTFully(CompoundTag tag) {
+        writeNBTMetadata(tag);
+        ListTag list = new ListTag();
+        for (LocatedBlock lb : assembledBlocks) {
+            CompoundTag comp = new CompoundTag();
+            lb.writeToNBT(comp);
+            list.add(comp);
+        }
+        tag.put("list", list);
+
+        if (movingWorldMarkingBlock != null) {
+            CompoundTag comp = new CompoundTag();
+            movingWorldMarkingBlock.writeToNBT(comp);
+            tag.put("marker", comp);
+        }
+    }
+
+    public void writeNBTMetadata(CompoundTag tag) {
+        tag.putByte("res", getType().toByte());
+        tag.putInt("blockc", getBlockCount());
+        tag.putInt("tec", getTileEntityCount());
+        tag.putFloat("mass", getMass());
+        tag.putInt("xO", offset.getX());
+        tag.putInt("yO", offset.getY());
+        tag.putInt("zO", offset.getZ());
+    }
+
+    public ByteBuf toByteBuf(ByteBuf buf) {
+        buf.writeByte(getType().toByte());
+        buf.writeInt(getBlockCount());
+        buf.writeInt(getTileEntityCount());
+        buf.writeFloat(getMass());
+        if (assemblyInteractor != null)
+            assemblyInteractor.toByteBuf(buf);
+
+        return buf;
+    }
+
     public enum ResultType {
         RESULT_NONE, RESULT_OK, RESULT_BLOCK_OVERFLOW, RESULT_MISSING_MARKER, RESULT_ERROR_OCCURED,
-        RESULT_BUSY_COMPILING, RESULT_INCONSISTENT, RESULT_OK_WITH_WARNINGS
+        RESULT_BUSY_COMPILING, RESULT_INCONSISTENT, RESULT_OK_WITH_WARNINGS;
+
+        public static byte toByte(ResultType action) {
+            switch (action) {
+                case RESULT_OK:
+                    return (byte) 1;
+                case RESULT_BLOCK_OVERFLOW:
+                    return (byte) 2;
+                case RESULT_MISSING_MARKER:
+                    return (byte) 3;
+                case RESULT_ERROR_OCCURED:
+                    return (byte) 4;
+                case RESULT_BUSY_COMPILING:
+                    return (byte) 5;
+                case RESULT_INCONSISTENT:
+                    return (byte) 6;
+                case RESULT_OK_WITH_WARNINGS:
+                    return (byte) 7;
+                default:
+                    return (byte) 0;
+            }
+        }
+
+        public static ResultType fromByte(byte actionInt) {
+            switch (actionInt) {
+                case 1:
+                    return RESULT_OK;
+                case 2:
+                    return RESULT_BLOCK_OVERFLOW;
+                case 3:
+                    return RESULT_MISSING_MARKER;
+                case 4:
+                    return RESULT_ERROR_OCCURED;
+                case 5:
+                    return RESULT_BUSY_COMPILING;
+                case 6:
+                    return RESULT_INCONSISTENT;
+                case 7:
+                    return RESULT_OK_WITH_WARNINGS;
+                default:
+                    return RESULT_NONE;
+            }
+        }
+
+        public byte toByte() {
+            return ResultType.toByte(this);
+        }
     }
+
 }

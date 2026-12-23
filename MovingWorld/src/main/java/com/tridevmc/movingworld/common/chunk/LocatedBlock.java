@@ -1,27 +1,28 @@
 package com.tridevmc.movingworld.common.chunk;
 
+import com.google.common.base.MoreObjects;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
-import java.util.Optional;
-
 public class LocatedBlock {
+    public static final LocatedBlock AIR = new LocatedBlock(Blocks.AIR.defaultBlockState(), BlockPos.ZERO);
+
     public final BlockState state;
     public final BlockEntity tile;
     public final BlockPos pos;
     public final BlockPos posNoOffset;
-    public final Optional<CompoundTag> data;
 
     public LocatedBlock(BlockState state, BlockPos pos) {
         this(state, null, pos);
     }
 
-    public LocatedBlock(BlockState state, BlockEntity tile, BlockPos pos) {
-        this(state, tile, pos, null);
+    public LocatedBlock(BlockState state, BlockEntity tileentity, BlockPos pos) {
+        this(state, tileentity, pos, null);
     }
 
     public LocatedBlock(BlockState state, BlockEntity tile, BlockPos pos, BlockPos posNoOffset) {
@@ -29,26 +30,36 @@ public class LocatedBlock {
         this.tile = tile;
         this.pos = pos;
         this.posNoOffset = posNoOffset;
-        this.data = Optional.empty();
     }
 
-    public LocatedBlock(BlockPos pos, BlockState state, Optional<CompoundTag> data) {
-        this.state = state;
-        this.tile = null;
-        this.pos = pos;
+    public LocatedBlock(CompoundTag tag, Level world) {
+        this.state = Block.stateById(tag.getIntOr("block", 0));
+        this.pos = BlockPos.of(tag.getLongOr("pos", 0));
         this.posNoOffset = null;
-        this.data = data;
+        this.tile = world == null ? null : world.getBlockEntity(this.pos);
+    }
+
+    @Override
+    public String toString() {
+        return MoreObjects.toStringHelper(this)
+                .add("state", this.state)
+                .add("tile", this.tile)
+                .add("pos", this.pos)
+                .add("posNoOffset", this.posNoOffset)
+                .toString();
+    }
+
+    @Override
+    public LocatedBlock clone() {
+        return new LocatedBlock(this.state, this.tile, this.pos, this.posNoOffset);
     }
 
     public Block getBlock() {
-        return state.getBlock();
+        return this.state.getBlock();
     }
 
-    public boolean place(ServerLevel level, BlockPos pos) {
-        var tile = data.map(tag -> BlockEntity.loadStatic(pos, state, tag.copy(), level.registryAccess()));
-        if (data.isPresent() && tile.isEmpty()) return false;
-        if (!level.setBlock(pos, state, Block.UPDATE_CLIENTS | Block.UPDATE_SKIP_ALL_SIDEEFFECTS)) return false;
-        tile.ifPresent(level::setBlockEntity);
-        return true;
+    public void writeToNBT(CompoundTag tag) {
+        tag.putInt("block", Block.getId(this.state));
+        tag.putLong("pos", this.pos.asLong());
     }
 }

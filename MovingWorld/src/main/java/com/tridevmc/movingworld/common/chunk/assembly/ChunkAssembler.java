@@ -7,18 +7,18 @@ import com.tridevmc.movingworld.common.chunk.MovingWorldSizeOverflowException;
 import com.tridevmc.movingworld.common.event.AssembleBlockEvent;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.common.NeoForge;
 
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Objects;
 
 public class ChunkAssembler {
     public final BlockPos start;
     private final int maxBlocks;
-    private final Level worldObj;
+    private Level worldObj;
 
     public ChunkAssembler(Level world, BlockPos startPos, int maxMovingWorldBlocks) {
         worldObj = world;
@@ -36,12 +36,16 @@ public class ChunkAssembler {
             } else {
                 assembleRecursive(result, new HashSet<>(), result.assemblyInteractor, start);
             }
-            if (Objects.equals(result.resultType, AssembleResult.ResultType.RESULT_NONE)) {
-                result.resultType = Objects.isNull(result.movingWorldMarkingBlock)
-                        ? AssembleResult.ResultType.RESULT_MISSING_MARKER : AssembleResult.ResultType.RESULT_OK;
+            if (result.movingWorldMarkingBlock == null) {
+                result.resultType = AssembleResult.ResultType.RESULT_MISSING_MARKER;
+            } else {
+                result.resultType = AssembleResult.ResultType.RESULT_OK;
             }
         } catch (MovingWorldSizeOverflowException e) {
             result.resultType = AssembleResult.ResultType.RESULT_BLOCK_OVERFLOW;
+        } catch (Error e) {
+            result.resultType = AssembleResult.ResultType.RESULT_ERROR_OCCURED;
+            MovingWorldMod.LOG.error(e.toString());
         }
         result.assemblyInteractor.chunkAssembled(result);
         return result;
@@ -52,6 +56,8 @@ public class ChunkAssembler {
         HashSet<BlockPos> closedSet = new HashSet<>();
         List<BlockPos> iterator = new ArrayList<>();
 
+        LocatedBlock movingWorldMarker = null;
+
         openSet.add(worldPos.immutable());
         while (!openSet.isEmpty()) {
             iterator.clear();
@@ -59,11 +65,35 @@ public class ChunkAssembler {
             for (BlockPos mobileChunkPos : iterator) {
                 openSet.remove(mobileChunkPos);
 
-                if (!closedSet.add(mobileChunkPos)) {
+                if (closedSet.contains(mobileChunkPos)) {
                     continue;
                 }
+                if (result.assembledBlocks.size() >= maxBlocks) {
+                    throw new MovingWorldSizeOverflowException();
+                }
+
                 worldPos = mobileChunkPos;
-                if (assembleBlock(result, assemblyInteractor, worldPos)) {
+
+                closedSet.add(mobileChunkPos);
+
+                BlockState blockState = worldObj.getBlockState(worldPos);
+                CanAssemble canAssemble = canUseBlockForVehicle(new LocatedBlock(blockState, worldObj.getBlockEntity(worldPos), worldPos), assemblyInteractor);
+
+                if (canAssemble.justCancel) {
+                    continue;
+                }
+
+                LocatedBlock lb = new LocatedBlock(blockState, worldObj.getBlockEntity(worldPos), mobileChunkPos);
+                assemblyInteractor.blockAssembled(lb);
+                if (assemblyInteractor.isTileMovingWorldMarker(lb.tile) || assemblyInteractor.isBlockMovingWorldMarker(lb.state.getBlock())) {
+                    if (movingWorldMarker == null)
+                        movingWorldMarker = lb;
+                }
+                AssembleBlockEvent event = new AssembleBlockEvent(lb);
+                NeoForge.EVENT_BUS.post(event);
+                result.assembleBlock(lb);
+
+                if (!canAssemble.assembleThenCancel) {
                     openSet.add(worldPos.offset(-1, 0, 0));
                     openSet.add(worldPos.offset(0, -1, 0));
                     openSet.add(worldPos.offset(0, 0, -1));
@@ -90,11 +120,39 @@ public class ChunkAssembler {
                 }
             }
         }
+        result.movingWorldMarkingBlock = movingWorldMarker;
     }
 
     private void assembleRecursive(AssembleResult result, HashSet<BlockPos> set, MovingWorldAssemblyInteractor assemblyInteractor, BlockPos pos) throws MovingWorldSizeOverflowException {
-        if (!set.add(pos)) return;
-        if (assembleBlock(result, assemblyInteractor, pos)) {
+        LocatedBlock movingWorldMarker = null;
+
+        if (result.assembledBlocks.size() >= maxBlocks) {
+            throw new MovingWorldSizeOverflowException();
+        }
+
+        if (set.contains(pos)) return;
+
+        set.add(pos);
+        BlockState blockState = worldObj.getBlockState(pos);
+        Block block = blockState.getBlock();
+
+        CanAssemble canAssemble = canUseBlockForVehicle(new LocatedBlock(blockState, worldObj.getBlockEntity(pos), pos), assemblyInteractor);
+
+        if (canAssemble.justCancel) {
+            return;
+        }
+
+        LocatedBlock lb = new LocatedBlock(blockState, worldObj.getBlockEntity(pos), pos);
+        assemblyInteractor.blockAssembled(lb);
+        if (assemblyInteractor.isBlockMovingWorldMarker(block) || assemblyInteractor.isTileMovingWorldMarker(lb.tile)) {
+            if (movingWorldMarker == null)
+                movingWorldMarker = lb;
+        }
+        AssembleBlockEvent event = new AssembleBlockEvent(lb);
+        NeoForge.EVENT_BUS.post(event);
+        result.assembleBlock(lb);
+
+        if (!canAssemble.assembleThenCancel) {
             assembleRecursive(result, set, assemblyInteractor, pos.offset(-1, +0, +0));
             assembleRecursive(result, set, assemblyInteractor, pos.offset(+0, -1, +0));
             assembleRecursive(result, set, assemblyInteractor, pos.offset(+0, +0, -1));
@@ -119,41 +177,7 @@ public class ChunkAssembler {
                 assembleRecursive(result, set, assemblyInteractor, pos.offset(+0, -1, +1));
             }
         }
-    }
-
-    private boolean assembleBlock(AssembleResult result, MovingWorldAssemblyInteractor assemblyInteractor, BlockPos pos) {
-        if (!worldObj.hasChunkAt(pos)) {
-            result.resultType = AssembleResult.ResultType.RESULT_ERROR_OCCURED;
-            return false;
-        }
-        BlockState blockState = worldObj.getBlockState(pos);
-        LocatedBlock lb = new LocatedBlock(blockState, worldObj.getBlockEntity(pos), pos);
-        CanAssemble canAssemble = canUseBlockForVehicle(lb, assemblyInteractor);
-        if (canAssemble.justCancel) return false;
-
-        BlockPos offset = pos.subtract(start);
-        if (result.assembledBlocks.size() >= maxBlocks || offset.getX() != (byte) offset.getX()
-                || offset.getY() != (byte) offset.getY() || offset.getZ() != (byte) offset.getZ()) {
-            throw new MovingWorldSizeOverflowException();
-        }
-        if (blockState.getDestroySpeed(worldObj, pos) < 0 || !worldObj.getWorldBorder().isWithinBounds(pos)
-                || blockState.hasBlockEntity() && Objects.isNull(lb.tile)) {
-            result.resultType = AssembleResult.ResultType.RESULT_ERROR_OCCURED;
-            return false;
-        }
-
-        assemblyInteractor.blockAssembled(lb);
-        if (assemblyInteractor.isTileMovingWorldMarker(lb.tile) || assemblyInteractor.isBlockMovingWorldMarker(lb.getBlock())) {
-            if (Objects.nonNull(result.movingWorldMarkingBlock)) {
-                result.resultType = AssembleResult.ResultType.RESULT_ERROR_OCCURED;
-                return false;
-            }
-            result.movingWorldMarkingBlock = lb;
-        }
-        AssembleBlockEvent event = new AssembleBlockEvent(lb);
-        NeoForge.EVENT_BUS.post(event);
-        result.assembleBlock(lb);
-        return !canAssemble.assembleThenCancel;
+        result.movingWorldMarkingBlock = movingWorldMarker;
     }
 
     public CanAssemble canUseBlockForVehicle(LocatedBlock lb, MovingWorldAssemblyInteractor assemblyInteractor) {

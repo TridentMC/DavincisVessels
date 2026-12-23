@@ -3,10 +3,12 @@ package com.tridevmc.movingworld.common.config;
 import com.google.common.collect.Lists;
 import com.tridevmc.compound.config.ConfigType;
 import com.tridevmc.compound.config.ConfigValue;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.entity.BlockEntityTypes;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.fml.config.ModConfig;
 
@@ -93,6 +95,15 @@ public class MovingWorldConfig {
     @ConfigValue(comment = "A list of tiles that are allowed on a Moving World.")
     public BlockEntityType<?>[] tileWhitelist = new BlockEntityType<?>[0];
 
+    @ConfigValue(comment = "A list of tiles that are allowed to tick while they're part of a MobileChunk.")
+    public BlockEntityType<?>[] updatableTiles = {BlockEntityTypes.FURNACE, BlockEntityTypes.HOPPER, BlockEntityTypes.BANNER, BlockEntityTypes.ENCHANTING_TABLE, BlockEntityTypes.DAYLIGHT_DETECTOR};
+
+    @ConfigValue(comment = "A list of pairs of a block with a density value. Entries in this list override the 'materialDensities' list.")
+    public List<BlockDensityData> blockDensities = Lists.newArrayList();
+
+    @ConfigValue(comment = "A list of pairs of a material with a density value. The first value is the name of a block. All objects with the same sound type will get this density value, unless overridden.")
+    public List<BlockDensityData> materialDensities = Lists.newArrayList(new BlockDensityData(Blocks.AIR, 0.0F), new BlockDensityData(Blocks.WOOL.pick(DyeColor.WHITE), 0.1F));
+
     public MovingWorldConfig() {
         blockWhitelist.addAll(Blocks.BED.asList());
         blockWhitelist.addAll(Blocks.CARPET.asList());
@@ -130,5 +141,9 @@ public class MovingWorldConfig {
         } else {
             return !Arrays.asList(this.tileBlacklist).contains(tile.getType());
         }
+    }
+
+    public boolean isTileUpdatable(BlockEntity tile) {
+        return Arrays.asList(this.updatableTiles).contains(tile.getType());
     }
 }
