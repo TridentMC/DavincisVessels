@@ -24,11 +24,11 @@ public class CompressedChunkData {
         try (var stream = new DataOutputStream(new GZIPOutputStream(bytes))) {
             stream.writeShort(chunk.parts().size());
             for (var block : chunk.parts()) {
-                var pos = block.offset();
+                var pos = block.pos;
                 stream.writeByte(pos.getX());
                 stream.writeByte(pos.getY());
                 stream.writeByte(pos.getZ());
-                stream.writeInt(Block.getId(block.state()));
+                stream.writeInt(Block.getId(block.state));
             }
         } catch (IOException e) {
             throw new UncheckedIOException("Failed to compress mobile chunk", e);
@@ -67,7 +67,7 @@ public class CompressedChunkData {
             var blocks = new ArrayList<LocatedBlock>(count);
             for (int i = 0; i < count; i++) {
                 var pos = new BlockPos(input.readByte(), input.readByte(), input.readByte());
-                blocks.add(new LocatedBlock(pos, Block.stateById(input.readInt())));
+                blocks.add(new LocatedBlock(Block.stateById(input.readInt()), pos));
             }
             return new MobileChunk(blocks);
         } catch (IOException e) {

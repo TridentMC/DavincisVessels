@@ -1,21 +1,18 @@
 package com.tridevmc.davincisvessels.client.gui;
 
 import com.tridevmc.davincisvessels.DavincisVesselsMod;
-import com.tridevmc.davincisvessels.common.content.block.BlockBalloon;
 import com.tridevmc.davincisvessels.common.entity.VesselAssemblyInteractor;
 import com.tridevmc.davincisvessels.common.network.HelmClientAction;
 import com.tridevmc.davincisvessels.common.tileentity.TileHelm;
-import com.tridevmc.movingworld.common.chunk.mobilechunk.MobileChunk;
+import com.tridevmc.movingworld.common.chunk.assembly.AssembleResult;
 
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.tags.BlockTags;
 import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.SimpleContainerData;
 
-import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -24,8 +21,8 @@ public final class ContainerHelm extends ContainerPlayerInventory {
 
     private final SimpleContainerData data = new SimpleContainerData(6);
     private final Optional<TileHelm> helm;
-    private Optional<MobileChunk> current = Optional.empty();
-    private Optional<MobileChunk> previous = Optional.empty();
+    private Optional<AssembleResult> current = Optional.empty();
+    private Optional<AssembleResult> previous = Optional.empty();
 
     public ContainerHelm(int id, Inventory inventory) {
         this(id, inventory, Optional.empty());
@@ -66,18 +63,19 @@ public final class ContainerHelm extends ContainerPlayerInventory {
         }
         if (button == HelmClientAction.ASSEMBLE.ordinal()) {
             if (current.isPresent()) previous = current;
-            current = VesselAssemblyInteractor.scan(pilot, tile);
+            current = Optional.of(tile.assembleMovingWorld()).filter(AssembleResult::isOK);
             report(current.isPresent() ? Status.READY : Status.INVALID);
             return true;
         }
         if (button != HelmClientAction.MOUNT.ordinal() || current.isEmpty()) return false;
-        var fresh = VesselAssemblyInteractor.scan(pilot, tile);
-        if (fresh.isEmpty() || !VesselAssemblyInteractor.sameLayout(current.get(), fresh.get())) {
+        var result = current.get();
+        result.checkConsistent(pilot.level());
+        if (!result.isOK()) {
             current = Optional.empty();
             report(Status.CHANGED);
             return true;
         }
-        if (VesselAssemblyInteractor.mount(pilot, tile, fresh.get())) pilot.closeContainer();
+        if (tile.mountMovingWorld(pilot, result)) pilot.closeContainer();
         else report(Status.BLOCKED);
         return true;
     }
@@ -85,20 +83,10 @@ public final class ContainerHelm extends ContainerPlayerInventory {
     private void report(Status status) {
         data.set(0, status.ordinal());
         data.set(1, previous.isPresent() ? 1 : 0);
-        int blocks = 0, balloons = 0, tiles = 0, mass = 0;
-        for (var part : current.map(MobileChunk::parts).orElse(List.of())) {
-            blocks++;
-            if (part.data().isPresent()) tiles++;
-            if (part.state().getBlock() instanceof BlockBalloon) {
-                balloons++;
-                mass += 2;
-            } else if (part.state().is(DavincisVesselsMod.CONTENT.blockFloater.get())) mass += 4;
-            else mass += part.state().is(BlockTags.WOOL) ? 10 : 34;
-        }
-        data.set(2, blocks);
-        data.set(3, balloons);
-        data.set(4, tiles);
-        data.set(5, Math.round(mass / 10F));
+        data.set(2, current.map(AssembleResult::getBlockCount).orElse(0));
+        data.set(3, current.map(result -> ((VesselAssemblyInteractor) result.assemblyInteractor).getBalloonCount()).orElse(0));
+        data.set(4, current.map(AssembleResult::getTileEntityCount).orElse(0));
+        data.set(5, current.map(result -> Math.round(result.getMass() / 10F)).orElse(0));
     }
 
     public Status status() { return Status.values()[data.get(0)]; }

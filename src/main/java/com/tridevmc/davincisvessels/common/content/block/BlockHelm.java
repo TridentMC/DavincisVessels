@@ -2,23 +2,20 @@ package com.tridevmc.davincisvessels.common.content.block;
 
 import com.tridevmc.davincisvessels.client.gui.ContainerHelm;
 import com.tridevmc.davincisvessels.common.tileentity.TileHelm;
-import com.tridevmc.davincisvessels.DavincisVesselsMod;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.tags.BlockTags;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.EntityBlock;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.StateDefinition;
-import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.BlockHitResult;
 
 public final class BlockHelm extends Block implements EntityBlock {
@@ -47,13 +44,6 @@ public final class BlockHelm extends Block implements EntityBlock {
     @Override
     public TileHelm newBlockEntity(BlockPos pos, BlockState state) {
         return new TileHelm(pos, state);
-    }
-
-    public static boolean boundary(BlockState state) {
-        return state.is(DavincisVesselsMod.CONTENT.blockBuffer.get()) || state.is(DavincisVesselsMod.CONTENT.blockStickyBuffer.get())
-                || state.is(Blocks.GRASS_BLOCK) || state.is(BlockTags.DIRT) || state.is(BlockTags.SAND)
-                || state.is(BlockTags.BASE_STONE_OVERWORLD) || state.is(Blocks.GRAVEL)
-                || state.is(Blocks.BEDROCK) || state.is(BlockTags.BASE_STONE_NETHER);
     }
 
     @Override

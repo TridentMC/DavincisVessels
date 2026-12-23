@@ -18,14 +18,14 @@ public record MobileChunk(List<LocatedBlock> parts) {
 
     public void updateNeighbors(ServerLevel level, BlockPos origin) {
         for (var part : parts) {
-            var pos = origin.offset(part.offset());
+            var pos = origin.offset(part.pos);
             level.updateNeighborsAt(pos, level.getBlockState(pos).getBlock());
         }
     }
 
     public MobileChunk rotate(Rotation rotation) {
         if (Objects.equals(rotation, Rotation.NONE)) return this;
-        return new MobileChunk(parts.stream().map(part -> new LocatedBlock(part.offset().rotate(rotation),
-                part.state().rotate(rotation), part.data())).toList());
+        return new MobileChunk(parts.stream().map(part -> new LocatedBlock(part.pos.rotate(rotation),
+                part.state.rotate(rotation), part.data)).toList());
     }
 }

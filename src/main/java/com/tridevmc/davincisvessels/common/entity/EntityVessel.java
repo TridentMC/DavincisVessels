@@ -1,7 +1,6 @@
 package com.tridevmc.davincisvessels.common.entity;
 
 import com.tridevmc.davincisvessels.client.gui.ContainerVessel;
-import com.tridevmc.davincisvessels.common.content.block.BlockAnchorPoint;
 import com.tridevmc.davincisvessels.common.control.VesselControllerCommon;
 import com.tridevmc.davincisvessels.common.network.message.HelmActionMessage;
 import com.tridevmc.davincisvessels.common.tileentity.TileAnchorPoint;
@@ -144,7 +143,7 @@ public final class EntityVessel extends Entity {
 
     public boolean canDisassemble(ServerLevel level) {
         var aligned = hull.rotate(Rotation.values()[quarterTurns()]);
-        return ChunkDisassembler.fits(level, TileAnchorPoint.landing(level, blockPosition(), aligned), aligned);
+        return ChunkDisassembler.canDisassemble(level, TileAnchorPoint.landing(level, blockPosition(), aligned), aligned);
     }
 
     private boolean dock(ServerLevel level, boolean place) {
@@ -152,16 +151,10 @@ public final class EntityVessel extends Entity {
         var aligned = hull.rotate(Rotation.values()[quarterTurns()]);
         var target = TileAnchorPoint.landing(level, blockPosition(), aligned);
         if (place) {
-            if (!ChunkDisassembler.disassemble(level, target, aligned)) return false;
-            for (var part : aligned.parts()) {
-                if (part.state().getBlock() instanceof BlockAnchorPoint
-                        && level.getBlockEntity(target.offset(part.offset())) instanceof TileAnchorPoint anchor) {
-                    anchor.reconnect();
-                }
-            }
-            return true;
+            var disassembler = new ChunkDisassembler(this, aligned, target);
+            return disassembler.doDisassemble(new VesselAssemblyInteractor()).isOK();
         }
-        if (!ChunkDisassembler.fits(level, target, aligned)) return false;
+        if (!ChunkDisassembler.canDisassemble(level, target, aligned)) return false;
         setYRot(Math.round(getYRot() / 90) * 90);
         setPos(Vec3.atBottomCenterOf(target));
         return true;
@@ -313,7 +306,7 @@ public final class EntityVessel extends Entity {
         double cos = Math.cos(angle);
         var pos = new BlockPos.MutableBlockPos();
         for (var part : hull.parts()) {
-            var offset = part.offset();
+            var offset = part.pos;
             pos.set(center.x + offset.getX() * cos - offset.getZ() * sin,
                     center.y + offset.getY(), center.z + offset.getX() * sin + offset.getZ() * cos);
             if (!ChunkDisassembler.canOccupy(level, pos)) return false;
@@ -360,7 +353,7 @@ public final class EntityVessel extends Entity {
             tiles.put(new BlockPos(pos[0], pos[1], pos[2]), entry.read("tile", CompoundTag.CODEC).orElseThrow());
         }
         setMobileChunk(new MobileChunk(chunk.parts().stream().map(block -> new LocatedBlock(
-                block.offset(), block.state(), Optional.ofNullable(tiles.get(block.offset())))).toList()));
+                block.pos, block.state, Optional.ofNullable(tiles.get(block.pos)))).toList()));
     }
 
     @Override
@@ -369,12 +362,12 @@ public final class EntityVessel extends Entity {
         output.store("chunk", Codec.BYTE_BUFFER, ByteBuffer.wrap(new CompressedChunkData(hull).getBytes()));
         var tiles = output.childrenList("tiles");
         for (var block : hull.parts()) {
-            if (block.data().isEmpty()) continue;
+            if (block.data.isEmpty()) continue;
             var entry = tiles.addChild();
-            var pos = block.offset();
+            var pos = block.pos;
             entry.putIntArray("pos", new int[]{pos.getX(), pos.getY(), pos.getZ()});
-            entry.putInt("state", Block.getId(block.state()));
-            entry.store("tile", CompoundTag.CODEC, block.data().get());
+            entry.putInt("state", Block.getId(block.state));
+            entry.store("tile", CompoundTag.CODEC, block.data.get());
         }
     }
 }

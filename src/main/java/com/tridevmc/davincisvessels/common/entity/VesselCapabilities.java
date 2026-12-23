@@ -35,14 +35,14 @@ public final class VesselCapabilities {
         var content = DavincisVesselsMod.CONTENT;
         int balloons = 0;
         for (var part : chunk.parts()) {
-            var state = part.state();
-            keel = Math.min(keel, part.offset().getY());
+            var state = part.state;
+            keel = Math.min(keel, part.pos.getY());
             if (state.is(content.blockHelm.get())) {
                 heading = Math.floorMod((int) state.getValue(BlockStateProperties.HORIZONTAL_FACING).toYRot(), 360);
             } else if (state.is(content.blockSeat.get())) {
-                seats.add(part.offset());
+                seats.add(part.pos);
             } else if (state.is(content.blockCrate.get())) {
-                crates.add(part.offset());
+                crates.add(part.pos);
             } else if (state.getBlock() instanceof BlockBalloon) {
                 balloons++;
             } else if (state.is(content.blockFloater.get())) {

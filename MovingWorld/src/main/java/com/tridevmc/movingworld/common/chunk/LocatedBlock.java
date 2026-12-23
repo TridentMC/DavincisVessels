@@ -9,9 +9,39 @@ import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.Optional;
 
-public record LocatedBlock(BlockPos offset, BlockState state, Optional<CompoundTag> data) {
-    public LocatedBlock(BlockPos offset, BlockState state) {
-        this(offset, state, Optional.empty());
+public class LocatedBlock {
+    public final BlockState state;
+    public final BlockEntity tile;
+    public final BlockPos pos;
+    public final BlockPos posNoOffset;
+    public final Optional<CompoundTag> data;
+
+    public LocatedBlock(BlockState state, BlockPos pos) {
+        this(state, null, pos);
+    }
+
+    public LocatedBlock(BlockState state, BlockEntity tile, BlockPos pos) {
+        this(state, tile, pos, null);
+    }
+
+    public LocatedBlock(BlockState state, BlockEntity tile, BlockPos pos, BlockPos posNoOffset) {
+        this.state = state;
+        this.tile = tile;
+        this.pos = pos;
+        this.posNoOffset = posNoOffset;
+        this.data = Optional.empty();
+    }
+
+    public LocatedBlock(BlockPos pos, BlockState state, Optional<CompoundTag> data) {
+        this.state = state;
+        this.tile = null;
+        this.pos = pos;
+        this.posNoOffset = null;
+        this.data = data;
+    }
+
+    public Block getBlock() {
+        return state.getBlock();
     }
 
     public boolean place(ServerLevel level, BlockPos pos) {
@@ -20,11 +50,5 @@ public record LocatedBlock(BlockPos offset, BlockState state, Optional<CompoundT
         if (!level.setBlock(pos, state, Block.UPDATE_CLIENTS | Block.UPDATE_SKIP_ALL_SIDEEFFECTS)) return false;
         tile.ifPresent(level::setBlockEntity);
         return true;
-    }
-
-    public static LocatedBlock capture(ServerLevel level, BlockPos origin, BlockPos pos) {
-        var data = Optional.ofNullable(level.getBlockEntity(pos))
-                .map(tile -> tile.saveWithFullMetadata(level.registryAccess()));
-        return new LocatedBlock(pos.subtract(origin), level.getBlockState(pos), data);
     }
 }

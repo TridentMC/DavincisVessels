@@ -13,7 +13,7 @@ import java.util.Objects;
 public final class FloodFiller {
     public static boolean canSubmerge(MobileChunk hull) {
         var occupied = new HashSet<BlockPos>();
-        for (var part : hull.parts()) occupied.add(part.offset());
+        for (var part : hull.parts()) occupied.add(part.pos);
         var box = BoundingBox.encapsulatingPositions(occupied).orElseThrow();
         var outside = new ArrayDeque<BlockPos>();
         var visited = new HashSet<>(occupied);

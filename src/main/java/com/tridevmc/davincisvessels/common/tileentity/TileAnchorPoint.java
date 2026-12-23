@@ -90,17 +90,17 @@ public final class TileAnchorPoint extends BlockEntity {
 
     public static BlockPos landing(ServerLevel level, BlockPos origin, MobileChunk aligned) {
         for (var part : aligned.parts()) {
-            if (!part.state().is(DavincisVesselsMod.CONTENT.blockAnchorPoint.get()) || !part.state().getValue(BlockAnchorPoint.SHIP)) continue;
-            var data = part.data().orElseThrow();
-            var aboard = origin.offset(part.offset());
+            if (!part.state.is(DavincisVesselsMod.CONTENT.blockAnchorPoint.get()) || !part.state.getValue(BlockAnchorPoint.SHIP)) continue;
+            var data = part.data.orElseThrow();
+            var aboard = origin.offset(part.pos);
             for (var link : data.getListOrEmpty(LINKS)) {
                 var tag = link.asCompound().orElseThrow();
                 var pos = tag.read("pos", BlockPos.CODEC).orElseThrow();
                 if (aboard.distManhattan(pos) > 12 || !level.hasChunkAt(pos)) continue;
                 if (!(level.getBlockEntity(pos) instanceof TileAnchorPoint dock) || dock.ship()
                         || !Objects.equals(dock.id, tag.read("id", UUIDUtil.CODEC).orElseThrow())) continue;
-                var candidate = pos.above().subtract(part.offset());
-                if (ChunkDisassembler.fits(level, candidate, aligned)) return candidate;
+                var candidate = pos.above().subtract(part.pos);
+                if (ChunkDisassembler.canDisassemble(level, candidate, aligned)) return candidate;
             }
         }
         return origin;

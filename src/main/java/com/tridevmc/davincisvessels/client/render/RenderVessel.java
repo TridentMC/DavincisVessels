@@ -54,14 +54,14 @@ public final class RenderVessel extends EntityRenderer<EntityVessel, RenderVesse
             var box = new AABB(BlockPos.ZERO);
             var opaque = new HashSet<BlockPos>();
             for (var part : hull.parts()) {
-                box = box.minmax(new AABB(part.offset()));
-                if (part.state().isSolidRender()) opaque.add(part.offset());
+                box = box.minmax(new AABB(part.pos));
+                if (part.state.isSolidRender()) opaque.add(part.pos);
             }
             var directions = Direction.values();
             surface = hull.parts().stream().filter(part -> {
-                if (!Objects.equals(part.state().getRenderShape(), RenderShape.MODEL)) return false;
+                if (!Objects.equals(part.state.getRenderShape(), RenderShape.MODEL)) return false;
                 for (var direction : directions) {
-                    if (!opaque.contains(part.offset().relative(direction))) return true;
+                    if (!opaque.contains(part.pos.relative(direction))) return true;
                 }
                 return false;
             }).toList();
@@ -84,9 +84,9 @@ public final class RenderVessel extends EntityRenderer<EntityVessel, RenderVesse
             var next = new ArrayList<MovingBlockRenderState>(surface.size());
             for (var part : surface) {
                 var block = new MovingBlockRenderState();
-                block.blockPos = position.offset(part.offset());
-                block.randomSeedPos = part.offset();
-                block.blockState = part.state();
+                block.blockPos = position.offset(part.pos);
+                block.randomSeedPos = part.pos;
+                block.blockState = part.state;
                 block.biome = level.getBiome(block.blockPos);
                 block.cardinalLighting = level.cardinalLighting();
                 block.lightEngine = level.getLightEngine();

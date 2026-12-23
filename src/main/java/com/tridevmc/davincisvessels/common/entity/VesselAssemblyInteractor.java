@@ -1,52 +1,70 @@
 package com.tridevmc.davincisvessels.common.entity;
 
 import com.tridevmc.davincisvessels.DavincisVesselsMod;
-import com.tridevmc.davincisvessels.common.content.block.BlockHelm;
+import com.tridevmc.davincisvessels.common.content.block.BlockBalloon;
+import com.tridevmc.davincisvessels.common.tileentity.TileAnchorPoint;
 import com.tridevmc.davincisvessels.common.tileentity.TileHelm;
-import com.tridevmc.movingworld.common.chunk.assembly.ChunkAssembler;
-import com.tridevmc.movingworld.common.chunk.mobilechunk.MobileChunk;
+import com.tridevmc.movingworld.common.chunk.LocatedBlock;
+import com.tridevmc.movingworld.common.chunk.MovingWorldAssemblyInteractor;
+import com.tridevmc.movingworld.common.chunk.assembly.CanAssemble;
 
-import net.minecraft.network.chat.Component;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
 
 import java.util.Objects;
-import java.util.Optional;
 
-public final class VesselAssemblyInteractor {
-    public static Optional<MobileChunk> scan(ServerPlayer player, TileHelm helm) {
-        return ChunkAssembler.scan(player.level(), helm.getBlockPos(), BlockHelm::boundary)
-                .filter(hull -> hull.parts().stream().filter(p -> p.state().getBlock() instanceof BlockHelm).count() == 1);
+public class VesselAssemblyInteractor extends MovingWorldAssemblyInteractor {
+    private int balloonCount;
+
+    @Override
+    public void blockAssembled(LocatedBlock locatedBlock) {
+        if (locatedBlock.getBlock() instanceof BlockBalloon) balloonCount++;
     }
 
-    public static boolean sameLayout(MobileChunk original, MobileChunk current) {
-        if (original.parts().size() != current.parts().size()) return false;
-        for (int i = 0; i < original.parts().size(); i++) {
-            var a = original.parts().get(i);
-            var b = current.parts().get(i);
-            if (!Objects.equals(a.offset(), b.offset()) || !Objects.equals(a.state(), b.state())) return false;
-        }
-        return true;
+    @Override
+    public void blockDisassembled(LocatedBlock locatedBlock) {
+        if (locatedBlock.tile instanceof TileAnchorPoint anchor) anchor.reconnect();
     }
 
-    public static boolean mount(ServerPlayer pilot, TileHelm helm, MobileChunk hull) {
-        var server = pilot.level();
-        var pos = helm.getBlockPos();
-        var aft = pos.relative(helm.getBlockState().getValue(BlockStateProperties.HORIZONTAL_FACING));
-        var seat = server.getBlockState(aft);
-        if ((!seat.is(DavincisVesselsMod.CONTENT.blockSeat.get()) && !seat.getCollisionShape(server, aft).isEmpty())
-                || !server.getBlockState(aft.above()).getCollisionShape(server, aft.above()).isEmpty()) return false;
-        var vessel = new EntityVessel(DavincisVesselsMod.CONTENT.entityVessel.get(), server);
-        if (!helm.name().isBlank()) vessel.setCustomName(Component.literal(helm.name()));
-        vessel.setPos(pos.getX() + .5, pos.getY(), pos.getZ() + .5);
-        vessel.setMobileChunk(hull);
-        if (!server.addFreshEntity(vessel)) return false;
-        if (!ChunkAssembler.assemble(server, pos, hull)) {
-            vessel.discard();
-            return false;
+    @Override
+    public boolean isBlockMovingWorldMarker(Block block) {
+        return Objects.equals(block, DavincisVesselsMod.CONTENT.blockHelm.get());
+    }
+
+    @Override
+    public boolean isTileMovingWorldMarker(BlockEntity tile) {
+        return tile instanceof TileHelm;
+    }
+
+    @Override
+    public CanAssemble isBlockAllowed(Level world, LocatedBlock lb) {
+        CanAssemble canAssemble = super.isBlockAllowed(world, lb);
+        if (lb.state.is(BlockTags.BASE_STONE_OVERWORLD) || lb.state.is(BlockTags.BASE_STONE_NETHER)
+                || lb.state.is(BlockTags.DIRT) || lb.state.is(BlockTags.SAND) || lb.state.is(Blocks.BEDROCK)) {
+            canAssemble.justCancel = true;
         }
-        pilot.startRiding(vessel);
-        vessel.loadCrates(server);
-        return true;
+        if (lb.state.is(DavincisVesselsMod.CONTENT.blockStickyBuffer.get())
+                || lb.state.is(Blocks.LEVER) || lb.state.is(BlockTags.BUTTONS)) {
+            canAssemble.assembleThenCancel = true;
+        }
+        if (lb.tile instanceof TileAnchorPoint anchor && !anchor.ship()
+                || lb.state.is(DavincisVesselsMod.CONTENT.blockBuffer.get())) {
+            canAssemble.justCancel = true;
+        }
+        return canAssemble;
+    }
+
+    @Override
+    public float getBlockMass(LocatedBlock block) {
+        if (block.getBlock() instanceof BlockBalloon) return .2F;
+        if (block.state.is(DavincisVesselsMod.CONTENT.blockFloater.get())) return .4F;
+        return super.getBlockMass(block);
+    }
+
+    public int getBalloonCount() {
+        return balloonCount;
     }
 }

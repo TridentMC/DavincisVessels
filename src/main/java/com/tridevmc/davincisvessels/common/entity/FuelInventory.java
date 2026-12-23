@@ -25,10 +25,10 @@ final class FuelInventory {
         engines.clear();
         for (int i = 0; i < hull.parts().size(); i++) {
             var part = hull.parts().get(i);
-            if (!part.state().is(DavincisVesselsMod.CONTENT.blockEngine.get())) continue;
-            var engine = new TileEngine(vessel.blockPosition().offset(part.offset()), part.state());
+            if (!part.state.is(DavincisVesselsMod.CONTENT.blockEngine.get())) continue;
+            var engine = new TileEngine(vessel.blockPosition().offset(part.pos), part.state);
             engine.loadWithComponents(TagValueInput.create(ProblemReporter.DISCARDING, level.registryAccess(),
-                    part.data().orElseThrow()));
+                    part.data.orElseThrow()));
             engines.put(i, engine);
         }
     }
@@ -40,7 +40,7 @@ final class FuelInventory {
             var engine = entry.getValue();
             int ticks = engine.burn(level);
             if (ticks == 0) continue;
-            vessel.replacePart(i, new LocatedBlock(part.offset(), part.state(),
+            vessel.replacePart(i, new LocatedBlock(part.pos, part.state,
                     Optional.of(engine.saveWithFullMetadata(level.registryAccess()))));
             return ticks;
         }
