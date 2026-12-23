@@ -128,26 +128,23 @@ public abstract class MobileChunk implements LevelAccessor {
     }
 
     public Vec3 getWorldPosForChunkPos(BlockPos pos) {
-        Vec3 movingWorldPos = this.entityMovingWorld.position();
-        movingWorldPos = movingWorldPos.subtract((double) this.maxX() / 2, (double) this.maxY() / 2, (double) this.maxZ() / 2);
-        Vec3 returnPos = new Vec3(pos.getX(), pos.getY(), pos.getZ());
-        return returnPos.add(movingWorldPos);
+        return this.getWorldPosForChunkPos(Vec3.atCenterOf(pos));
     }
 
     public Vec3 getWorldPosForChunkPos(Vec3 vec) {
-        Vec3 movingWorldPos = this.entityMovingWorld.position();
-        movingWorldPos = movingWorldPos.subtract((double) this.maxX() / 2, (double) this.maxY() / 2, (double) this.maxZ() / 2);
-        Vec3 returnPos = new Vec3(vec.x, vec.y, vec.z);
-        return returnPos.add(movingWorldPos);
+        Vec3dMod returnPos = new Vec3dMod(vec.x - this.getCenterX(), vec.y - this.minY(), vec.z - this.getCenterZ());
+        return returnPos.rotateAroundY((float) Math.toRadians(this.entityMovingWorld.getYRot())).add(this.entityMovingWorld.position());
     }
 
+    private AABB getWorldBBForChunkBB(AABB bb) {
+        Vec3 movingWorldPos = this.entityMovingWorld.position();
+        bb = bb.move(movingWorldPos.subtract(this.getCenterX(), this.minY(), this.getCenterZ()));
+        return AABBRotator.rotateAABBAroundY(bb, movingWorldPos.x, movingWorldPos.z, (float) Math.toRadians(this.entityMovingWorld.getYRot()));
+    }
 
     public Vec3 getChunkPosForWorldPos(Vec3 pos) {
-        Vec3 movingWorldPos = this.entityMovingWorld.position();
-        movingWorldPos = movingWorldPos.subtract((double) this.maxX() / 2, (double) this.maxY() / 2, (double) this.maxZ() / 2);
-        Vec3 returnPos = new Vec3(pos.x, pos.y, pos.z);
-        returnPos = returnPos.subtract(movingWorldPos);
-        return returnPos;
+        Vec3dMod returnPos = new Vec3dMod(pos.subtract(this.entityMovingWorld.position()));
+        return returnPos.rotateAroundY((float) -Math.toRadians(this.entityMovingWorld.getYRot())).add(this.getCenterX(), this.minY(), this.getCenterZ());
     }
 
     public AABB offsetWorldBBToChunkBB(AABB axisAlignedBB) {
@@ -777,16 +774,12 @@ public abstract class MobileChunk implements LevelAccessor {
 
     @Override
     public List<Entity> getEntities(@Nullable Entity entityIn, AABB bb, Predicate<? super Entity> predicate) {
-        AABB offsetBB = new AABB(getWorldPosForChunkPos(new Vec3(bb.minX, bb.minY, bb.minZ)),
-                getWorldPosForChunkPos(new Vec3(bb.maxX, bb.maxY, bb.maxZ)));
-        return world.getEntities(entityIn, offsetBB, predicate);
+        return world.getEntities(entityIn, this.getWorldBBForChunkBB(bb), predicate);
     }
 
     @Override
     public <T extends Entity> List<T> getEntities(EntityTypeTest<Entity, T> clazz, AABB bb, Predicate<? super T> predicate) {
-        AABB offsetBB = new AABB(getWorldPosForChunkPos(new Vec3(bb.minX, bb.minY, bb.minZ)),
-                getWorldPosForChunkPos(new Vec3(bb.maxX, bb.maxY, bb.maxZ)));
-        return world.getEntities(clazz, offsetBB, predicate);
+        return world.getEntities(clazz, this.getWorldBBForChunkBB(bb), predicate);
     }
 
     @Override
