@@ -1,7 +1,6 @@
 package com.tridevmc.movingworld.client.render;
 
 import com.mojang.blaze3d.vertex.PoseStack;
-import com.mojang.math.Axis;
 import com.tridevmc.movingworld.common.chunk.mobilechunk.MobileChunk;
 import com.tridevmc.movingworld.common.entity.EntityMovingWorld;
 import net.minecraft.client.model.Model;
@@ -19,100 +18,61 @@ import net.minecraft.util.Mth;
 import net.minecraft.util.Unit;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.material.FluidState;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.OptionalDouble;
+import org.joml.Matrix4f;
 
 public class WaterMaskRenderer {
-    private final Model.Simple sheet;
-
     private static final float OFFSET = 0.02F;
+
+    private final Model.Simple sheet;
 
     public WaterMaskRenderer() {
         MeshDefinition mesh = new MeshDefinition();
         mesh.getRoot().addOrReplaceChild("sheet", CubeListBuilder.create().addBox(0, 0, 0, 16, 0, 16), PartPose.ZERO);
-        this.sheet = new Model.Simple(LayerDefinition.create(mesh, 64, 64).bakeRoot(), t -> RenderTypes.waterMask());
+        sheet = new Model.Simple(LayerDefinition.create(mesh, 64, 64).bakeRoot(), t -> RenderTypes.waterMask());
     }
 
-    public Mask extract(EntityMovingWorld entity, RenderMovingWorld.State state) {
-        OptionalDouble surface = this.findSurface(entity);
-        if (surface.isEmpty()) {
-            return Mask.NONE;
-        }
-
-        float height = (float) (surface.getAsDouble() - state.position.y) + OFFSET;
-        return new Mask(height, this.findStrips(entity.getMobileChunk(), state, height));
-    }
-
-    public void submit(RenderMovingWorld.State state, PoseStack matrix, SubmitNodeCollector collector) {
-        matrix.pushPose();
-        this.alignToHull(state, matrix);
-        for (Strip strip : state.waterMask.strips()) {
-            matrix.pushPose();
-            matrix.translate(strip.x(), 0, strip.z());
-            matrix.scale(1, 1, strip.length());
-            collector.submitModel(this.sheet, Unit.INSTANCE, matrix, TextureAtlas.LOCATION_BLOCKS,
-                    LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, 0);
-            matrix.popPose();
-        }
-        matrix.popPose();
-    }
-
-    private OptionalDouble findSurface(EntityMovingWorld entity) {
+    public void extract(EntityMovingWorld entity, RenderMovingWorld.State state) {
         Level level = entity.level();
         BlockPos.MutableBlockPos pos = entity.blockPosition().mutable();
         int bottom = Mth.floor(entity.getBoundingBox().minY);
         for (int y = Mth.floor(entity.getBoundingBox().maxY); y >= bottom; y--) {
             FluidState fluid = level.getFluidState(pos.setY(y));
             if (!fluid.isEmpty()) {
-                return OptionalDouble.of(y + fluid.getHeight(level, pos));
+                state.waterHeight = (float) (y + fluid.getHeight(level, pos) - state.position.y) + OFFSET;
+                findEnclosed(entity.getMobileChunk(), state);
+                return;
             }
         }
-        return OptionalDouble.empty();
     }
 
-    private List<Strip> findStrips(MobileChunk chunk, RenderMovingWorld.State state, float height) {
-        List<Strip> strips = new ArrayList<>();
+    private void findEnclosed(MobileChunk chunk, RenderMovingWorld.State state) {
         for (int x = chunk.minX(); x < chunk.maxX(); x++) {
-            int start = chunk.minZ();
-            for (int z = chunk.minZ(); z <= chunk.maxZ(); z++) {
-                if (z == chunk.maxZ() || !this.isSurfaceEnclosed(chunk, state, height, x, z)) {
-                    if (z > start) {
-                        strips.add(new Strip(x, start, z - start));
-                    }
-                    start = z + 1;
+            for (int z = chunk.minZ(); z < chunk.maxZ(); z++) {
+                if (chunk.isEnclosed(new BlockPos(x, Mth.floor(getSurface(state, x, z)), z))
+                        || chunk.isEnclosed(new BlockPos(x, Mth.floor(getSurface(state, x + 1, z + 1)), z))) {
+                    state.waterMask.add(new BlockPos(x, 0, z));
                 }
             }
         }
-        return strips;
     }
 
-    private boolean isSurfaceEnclosed(MobileChunk chunk, RenderMovingWorld.State state, float height, int x, int z) {
+    public void submit(RenderMovingWorld.State state, PoseStack matrix, SubmitNodeCollector collector) {
+        float surface = getSurface(state, 0, 0);
+        matrix.pushPose();
+        matrix.mulPose(new Matrix4f().m01(getSurface(state, 1, 0) - surface).m21(getSurface(state, 0, 1) - surface).m31(surface));
+        for (BlockPos pos : state.waterMask) {
+            matrix.pushPose();
+            matrix.translate(pos.getX(), 0, pos.getZ());
+            collector.submitModel(sheet, Unit.INSTANCE, matrix, TextureAtlas.LOCATION_BLOCKS,
+                    LightCoordsUtil.FULL_BRIGHT, OverlayTexture.NO_OVERLAY, 0);
+            matrix.popPose();
+        }
+        matrix.popPose();
+    }
+
+    private float getSurface(RenderMovingWorld.State state, int x, int z) {
         float pitch = state.pitch * Mth.DEG_TO_RAD;
-        float tan = Mth.sin(pitch) / Mth.cos(pitch);
-        float middle = height / Mth.cos(pitch)
-                + ((z + 0.5F - state.fz) * state.rx - (x + 0.5F - state.fx) * state.rz) * tan;
-        float halfRise = Mth.abs(tan) / 2;
-        return chunk.isEnclosed(new BlockPos(x, Mth.floor(middle - halfRise) + state.minY, z))
-                || chunk.isEnclosed(new BlockPos(x, Mth.floor(middle + halfRise) + state.minY, z));
-    }
-
-    private void alignToHull(RenderMovingWorld.State state, PoseStack matrix) {
-        float pitch = state.pitch * Mth.DEG_TO_RAD;
-        float stretch = 1 / Mth.cos(pitch);
-        float height = state.waterMask.height();
-        float shift = height * Mth.sin(pitch) * stretch;
-        matrix.rotateDegrees(Axis.YP, state.yaw);
-        matrix.translate(-shift * state.rz, height, shift * state.rx);
-        matrix.scale(state.rz == 0 ? 1 : stretch, 1, state.rx == 0 ? 1 : stretch);
-        matrix.translate(-state.fx, 0, -state.fz);
-    }
-
-    public record Mask(float height, List<Strip> strips) {
-        public static final Mask NONE = new Mask(0, List.of());
-    }
-
-    public record Strip(int x, int z, int length) {
+        float slope = (z - state.fz) * state.rx - (x - state.fx) * state.rz;
+        return (state.waterHeight + slope * Mth.sin(pitch)) / Mth.cos(pitch) + state.minY;
     }
 }

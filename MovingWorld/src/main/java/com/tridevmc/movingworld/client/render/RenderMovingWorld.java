@@ -56,7 +56,6 @@ public class RenderMovingWorld {
             matrix.pushPose();
             matrix.translate(state.position.x - camera.pos.x, state.position.y - camera.pos.y, state.position.z - camera.pos.z);
             renderVehicle(state, matrix, event.getSubmitNodeCollector(), camera);
-            WATER_MASK.submit(state, matrix, event.getSubmitNodeCollector());
             event.getSubmitNodeCollector().submitShadow(matrix, state.shadowRadius, state.shadow);
             matrix.popPose();
         }
@@ -80,7 +79,7 @@ public class RenderMovingWorld {
         state.minY = entity.getMobileChunk().minY();
 
         ((MobileChunkClient) entity.getMobileChunk()).getRenderer().extract(state, partialTicks);
-        state.waterMask = WATER_MASK.extract(entity, state);
+        WATER_MASK.extract(entity, state);
         if (Minecraft.getInstance().options.entityShadows().get()) {
             extractShadow(entity, state);
         }
@@ -89,24 +88,21 @@ public class RenderMovingWorld {
 
     private static void extractShadow(EntityMovingWorld entity, State state) {
         MobileChunk chunk = entity.getMobileChunk();
-        state.shadowRadius = (chunk.maxX() - chunk.minX() + chunk.maxZ() - chunk.minZ()) / 4F;
+        Level level = entity.level();
         BlockPos center = BlockPos.containing(state.position);
-        int reach = Mth.ceil(state.shadowRadius);
-        for (BlockPos pos : BlockPos.betweenClosed(center.offset(-reach, 0, -reach), center.offset(reach, 0, reach))) {
-            extractShadowPiece(entity.level(), state, pos.mutable());
-        }
-    }
+        state.shadowRadius = (chunk.maxX() - chunk.minX() + chunk.maxZ() - chunk.minZ()) / 4F;
+        int radius = Mth.ceil(state.shadowRadius);
+        for (int x = -radius; x <= radius; x++) {
+            for (int z = -radius; z <= radius; z++) {
+                BlockPos pos = level.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING, center.offset(x, 0, z));
+                float depth = (float) (state.position.y - pos.getY());
+                if (depth < 0 || depth > SHADOW_DEPTH || !level.getBlockState(pos.below()).isCollisionShapeFullBlock(level, pos.below())) {
+                    continue;
+                }
 
-    private static void extractShadowPiece(Level level, State state, BlockPos.MutableBlockPos pos) {
-        pos.setY(Math.min(pos.getY(), level.getHeight(Heightmap.Types.MOTION_BLOCKING, pos.getX(), pos.getZ())));
-        for (; pos.getY() > state.position.y - SHADOW_DEPTH; pos.move(0, -1, 0)) {
-            BlockPos below = pos.below();
-            if (level.getBlockState(below).isCollisionShapeFullBlock(level, below)) {
-                Vec3 offset = Vec3.atLowerCornerOf(pos).subtract(state.position);
                 float light = Lightmap.getBrightness(level.dimensionType(), level.getMaxLocalRawBrightness(pos));
-                float alpha = Mth.clamp((1 + (float) offset.y / SHADOW_DEPTH) * light / 2, 0, 1);
-                state.shadow.add(new ShadowPiece((float) offset.x, (float) offset.y, (float) offset.z, Shapes.block(), alpha));
-                return;
+                state.shadow.add(new ShadowPiece((float) (pos.getX() - state.position.x), -depth, (float) (pos.getZ() - state.position.z),
+                        Shapes.block(), (1 - depth / SHADOW_DEPTH) * light / 2));
             }
         }
     }
@@ -125,6 +121,7 @@ public class RenderMovingWorld {
             tile.submit(matrix, collector, camera);
             matrix.popPose();
         }
+        WATER_MASK.submit(state, matrix, collector);
         matrix.popPose();
     }
 
@@ -134,7 +131,8 @@ public class RenderMovingWorld {
         public int minY;
         float shadowRadius;
         final List<ShadowPiece> shadow = new ArrayList<>();
-        WaterMaskRenderer.Mask waterMask = WaterMaskRenderer.Mask.NONE;
+        float waterHeight;
+        final List<BlockPos> waterMask = new ArrayList<>();
         List<MobileChunkSection> sections = List.of();
         List<MobileChunkRenderer.TileRenderState<?>> tiles = List.of();
     }
