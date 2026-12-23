@@ -16,18 +16,18 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.state.BlockState;
+import org.joml.Vector3fc;
 
-import java.util.ArrayList;
 import java.util.EnumMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 
 // The uploaded geometry for 16x16x16 blocks of a ship, positioned relative to the ship.
 public class MobileChunkSection implements AutoCloseable {
     private final SectionPos position;
     private final Map<ChunkSectionLayer, Mesh> meshes = new EnumMap<>(ChunkSectionLayer.class);
-    private List<BlockPos> translucentBlocks = List.of();
+    private Optional<TranslucentMesh> translucentMesh = Optional.empty();
     private int light;
 
     private static final int BUFFER_SIZE = 1 << 16;
@@ -39,12 +39,13 @@ public class MobileChunkSection implements AutoCloseable {
     public void compile(MobileChunk chunk, ShipBlockView view, MobileChunkRenderer.Settings settings) {
         this.close();
         this.light = view.sampleLight(this.position);
-        List<BlockPos> translucent = new ArrayList<>();
         ModelBlockRenderer renderer = new ModelBlockRenderer(settings.ambientOcclusion(), true, Minecraft.getInstance().getBlockColors());
         try (ByteBufferBuilder solidBuffer = new ByteBufferBuilder(BUFFER_SIZE);
-             ByteBufferBuilder cutoutBuffer = new ByteBufferBuilder(BUFFER_SIZE)) {
+             ByteBufferBuilder cutoutBuffer = new ByteBufferBuilder(BUFFER_SIZE);
+             ByteBufferBuilder translucentBuffer = new ByteBufferBuilder(BUFFER_SIZE)) {
             BufferBuilder solid = new BufferBuilder(solidBuffer, PrimitiveTopology.QUADS, ChunkSectionLayer.SOLID.vertexFormat());
             BufferBuilder cutout = new BufferBuilder(cutoutBuffer, PrimitiveTopology.QUADS, ChunkSectionLayer.CUTOUT.vertexFormat());
+            BufferBuilder translucent = new BufferBuilder(translucentBuffer, PrimitiveTopology.QUADS, ChunkSectionLayer.TRANSLUCENT.vertexFormat());
             BlockPos origin = this.position.origin();
             for (BlockPos pos : BlockPos.betweenClosed(origin, origin.offset(15, 15, 15))) {
                 BlockState state = chunk.getBlockState(pos);
@@ -54,24 +55,22 @@ public class MobileChunkSection implements AutoCloseable {
 
                 boolean forceOpaque = ModelBlockRenderer.forceOpaque(settings.cutoutLeaves(), state);
                 BlockQuadOutput output = (x, y, z, quad, instance) -> {
-                    switch (forceOpaque ? ChunkSectionLayer.SOLID : quad.materialInfo().layer()) {
-                        case SOLID -> solid.putBlockBakedQuad(x, y, z, quad, instance);
-                        case CUTOUT -> cutout.putBlockBakedQuad(x, y, z, quad, instance);
-                        case TRANSLUCENT -> {
-                            // These have to be sorted against the rest of the world, so the game draws them.
-                            if (translucent.isEmpty() || !translucent.getLast().equals(pos)) {
-                                translucent.add(pos.immutable());
-                            }
-                        }
-                    }
+                    BufferBuilder builder = switch (forceOpaque ? ChunkSectionLayer.SOLID : quad.materialInfo().layer()) {
+                        case SOLID -> solid;
+                        case CUTOUT -> cutout;
+                        case TRANSLUCENT -> translucent;
+                    };
+                    builder.putBlockBakedQuad(x, y, z, quad, instance);
                 };
                 renderer.tesselateBlock(output, pos.getX(), pos.getY(), pos.getZ(), view, pos, state,
                         settings.models().get(state), state.getSeed(pos));
             }
             this.upload(ChunkSectionLayer.SOLID, solid);
             this.upload(ChunkSectionLayer.CUTOUT, cutout);
+            try (MeshData mesh = translucent.build()) {
+                this.translucentMesh = Optional.ofNullable(mesh).map(m -> new TranslucentMesh(m, translucentBuffer));
+            }
         }
-        this.translucentBlocks = translucent;
     }
 
     private void upload(ChunkSectionLayer layer, BufferBuilder builder) {
@@ -99,14 +98,21 @@ public class MobileChunkSection implements AutoCloseable {
     public void close() {
         this.meshes.values().forEach(mesh -> mesh.vertices().close());
         this.meshes.clear();
+        this.translucentMesh.ifPresent(TranslucentMesh::close);
+        this.translucentMesh = Optional.empty();
     }
 
     public int maxIndexCount() {
         return this.meshes.values().stream().mapToInt(Mesh::indexCount).max().orElse(0);
     }
 
-    public List<BlockPos> getTranslucentBlocks() {
-        return this.translucentBlocks;
+    public float distanceTo(Vector3fc point) {
+        BlockPos center = this.position.center();
+        return point.distance(center.getX(), center.getY(), center.getZ());
+    }
+
+    public Optional<TranslucentMesh> getTranslucentMesh() {
+        return this.translucentMesh;
     }
 
     private record Mesh(GpuBuffer vertices, int indexCount) {

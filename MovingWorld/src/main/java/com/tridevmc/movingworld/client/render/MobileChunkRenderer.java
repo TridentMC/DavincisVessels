@@ -4,10 +4,8 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.tridevmc.movingworld.common.chunk.mobilechunk.MobileChunk;
 import com.tridevmc.movingworld.common.chunk.mobilechunk.MobileChunkClient;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.block.BlockStateModelSet;
-import net.minecraft.client.renderer.block.MovingBlockRenderState;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderDispatcher;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
@@ -34,8 +32,6 @@ public class MobileChunkRenderer {
     private final Map<SectionPos, MobileChunkSection> sections = new LinkedHashMap<>();
     private final Set<SectionPos> dirtySections = new HashSet<>();
     private List<MobileChunkSection> drawnSections = List.of();
-    private List<MovingBlockRenderState> translucentBlocks = List.of();
-    private BlockPos origin = BlockPos.ZERO;
     private Settings settings = Settings.current();
     private int nextLightCheck;
 
@@ -47,7 +43,6 @@ public class MobileChunkRenderer {
 
     public void extract(RenderMovingWorld.State state, float partialTicks) {
         state.sections = List.of();
-        state.blocks = List.of();
         state.tiles = List.of();
         if (isRemoved) {
             return;
@@ -55,15 +50,10 @@ public class MobileChunkRenderer {
 
         this.updateSettings();
         ShipBlockView view = new ShipBlockView(this.chunk);
-        boolean changed = this.compileDirtySections(view) | this.updateLight(view);
-        BlockPos position = chunk.getEntityMovingWorld().blockPosition();
-        if (changed || !Objects.equals(position, this.origin)) {
-            this.origin = position;
-            this.collectTranslucentBlocks();
-        }
+        this.compileDirtySections(view);
+        this.updateLight(view);
 
         state.sections = this.drawnSections;
-        state.blocks = this.translucentBlocks;
         state.tiles = this.extractTiles(partialTicks);
     }
 
@@ -75,9 +65,9 @@ public class MobileChunkRenderer {
         }
     }
 
-    private boolean compileDirtySections(ShipBlockView view) {
+    private void compileDirtySections(ShipBlockView view) {
         if (this.dirtySections.isEmpty()) {
-            return false;
+            return;
         }
 
         for (SectionPos position : this.dirtySections) {
@@ -85,39 +75,19 @@ public class MobileChunkRenderer {
         }
         this.dirtySections.clear();
         this.drawnSections = List.copyOf(this.sections.values());
-        return true;
     }
 
     // Checks a few sections each frame and rebuilds at most one, sailing past a torch shouldn't cost a full rebuild.
-    private boolean updateLight(ShipBlockView view) {
+    private void updateLight(ShipBlockView view) {
         int checks = Math.min(this.drawnSections.size(), this.drawnSections.size() / FRAMES_PER_LIGHT_CHECK + 1);
         for (int i = 0; i < checks; i++) {
             this.nextLightCheck = (this.nextLightCheck + 1) % this.drawnSections.size();
             MobileChunkSection section = this.drawnSections.get(this.nextLightCheck);
             if (section.isLightOutdated(view)) {
                 section.compile(this.chunk, view, this.settings);
-                return true;
+                return;
             }
         }
-        return false;
-    }
-
-    private void collectTranslucentBlocks() {
-        ClientLevel level = (ClientLevel) chunk.world;
-        List<MovingBlockRenderState> blocks = new ArrayList<>();
-        for (MobileChunkSection section : this.drawnSections) {
-            for (BlockPos pos : section.getTranslucentBlocks()) {
-                MovingBlockRenderState block = new MovingBlockRenderState();
-                block.blockPos = this.origin.offset(pos);
-                block.randomSeedPos = pos;
-                block.blockState = chunk.getBlockState(pos);
-                block.biome = level.getBiome(block.blockPos);
-                block.cardinalLighting = level.cardinalLighting();
-                block.lightEngine = level.getLightEngine();
-                blocks.add(block);
-            }
-        }
-        this.translucentBlocks = blocks;
     }
 
     private List<TileRenderState<?>> extractTiles(float partialTicks) {

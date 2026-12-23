@@ -5,7 +5,6 @@ import com.mojang.math.Axis;
 import com.tridevmc.movingworld.common.chunk.mobilechunk.MobileChunkClient;
 import com.tridevmc.movingworld.common.entity.EntityMovingWorld;
 import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.block.MovingBlockRenderState;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
@@ -51,12 +50,6 @@ public class RenderMovingWorld extends EntityRenderer<EntityMovingWorld, RenderM
         matrix.translate(-state.fx, -state.minY, -state.fz); //minY is always 0
 
         MobileChunkDrawer.submit(state.sections, matrix.last().pose(), camera.viewRotationMatrix);
-        for (MovingBlockRenderState block : state.blocks) {
-            matrix.pushPose();
-            matrix.translate(block.randomSeedPos.getX(), block.randomSeedPos.getY(), block.randomSeedPos.getZ());
-            collector.submitMovingBlock(matrix, block, state.outlineColor);
-            matrix.popPose();
-        }
         for (MobileChunkRenderer.TileRenderState<?> tile : state.tiles) {
             matrix.pushPose();
             matrix.translate(tile.pos().getX(), tile.pos().getY(), tile.pos().getZ());
@@ -84,7 +77,6 @@ public class RenderMovingWorld extends EntityRenderer<EntityMovingWorld, RenderM
         public int minY;
         WaterMaskRenderer.Mask waterMask = WaterMaskRenderer.Mask.NONE;
         List<MobileChunkSection> sections = List.of();
-        List<MovingBlockRenderState> blocks = List.of();
         List<MobileChunkRenderer.TileRenderState<?>> tiles = List.of();
     }
 }
