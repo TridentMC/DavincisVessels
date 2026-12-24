@@ -24,8 +24,8 @@ public class MovingWorldConfig {
     @ConfigValue(comment = "Assemble Diagonal Blocks. NOTE: Can be overridden by mods!")
     public boolean diagonalAssembly = false;
 
-    @ConfigValue(comment = "Aggressive disassembly. Forces blocks out of the world when removing them normally fails. WARNING: This can bypass world protection mods!")
-    public boolean aggressiveDisassembly = false;
+    @ConfigValue(comment = "Aggressive assembly. Forces blocks out of the world when removing them normally fails. WARNING: This can bypass world protection mods!")
+    public boolean aggressiveAssembly = false;
 
     @ConfigValue(comment = "Switch this property to select the block restriction list to use. 'true' for the 'blockWhitelist' whitelist, 'false' for the 'blockBlacklist' blacklist.")
     public boolean useWhitelist = false;

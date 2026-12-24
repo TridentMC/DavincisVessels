@@ -160,7 +160,7 @@ public class AssembleResult {
                 world.setBlock(lb.pos, Blocks.AIR.defaultBlockState(), WORLD_FLAGS);
                 world.removeBlockEntity(lb.pos);
             } catch (Exception e) {
-                if (!MovingWorldMod.CONFIG.aggressiveDisassembly) throw e;
+                if (!MovingWorldMod.CONFIG.aggressiveAssembly) throw e;
                 MovingWorldMod.LOG.warn("Failed to remove a block from the world, forcing...", e);
                 forceBlockRemoval(world, lb);
             }
