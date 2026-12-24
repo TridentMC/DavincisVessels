@@ -2,5 +2,5 @@ ext {
     movingWorldVersion = '26.3-6.0.0'
     neoForgeVersion = '26.3.0.119'
     vesselsVersion = '26.3-6.0.0'
-    compoundVersion = '2.0.0-SNAPSHOT'
+    compoundVersion = '2.1.0-SNAPSHOT'
 }
