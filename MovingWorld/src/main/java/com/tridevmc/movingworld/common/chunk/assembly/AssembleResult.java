@@ -17,6 +17,7 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.LevelChunk;
 
 import java.util.ArrayList;
 
@@ -155,8 +156,14 @@ public class AssembleResult {
         }
 
         for (LocatedBlock lb : setAirState2) {
-            world.setBlock(lb.pos, Blocks.AIR.defaultBlockState(), WORLD_FLAGS);
-            world.removeBlockEntity(lb.pos);
+            try {
+                world.setBlock(lb.pos, Blocks.AIR.defaultBlockState(), WORLD_FLAGS);
+                world.removeBlockEntity(lb.pos);
+            } catch (Exception e) {
+                if (!MovingWorldMod.CONFIG.aggressiveDisassembly) throw e;
+                MovingWorldMod.LOG.warn("Failed to remove a block from the world, forcing...", e);
+                forceBlockRemoval(world, lb);
+            }
         }
 
         for (LocatedBlock lb : locatedBlocks) {
@@ -174,6 +181,22 @@ public class AssembleResult {
         }
 
 
+    }
+
+    private void forceBlockRemoval(Level world, LocatedBlock block) {
+        BlockState air = Blocks.AIR.defaultBlockState();
+        try {
+            world.removeBlockEntity(block.pos);
+            world.setBlock(block.pos, air, WORLD_FLAGS);
+        } catch (Exception e) {
+            MovingWorldMod.LOG.warn("Fallback failed, attempting manual removal without telling the block about it...", e);
+            LevelChunk chunk = world.getChunkAt(block.pos);
+            chunk.getSection(chunk.getSectionIndex(block.pos.getY()))
+                    .setBlockState(block.pos.getX() & 15, block.pos.getY() & 15, block.pos.getZ() & 15, air);
+            chunk.markUnsaved();
+        }
+        // The block may already be gone from storage without clients having been told.
+        world.sendBlockUpdated(block.pos, block.state, air, WORLD_FLAGS);
     }
 
     public ResultType getType() {
