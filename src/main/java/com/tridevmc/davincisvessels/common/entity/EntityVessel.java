@@ -3,7 +3,6 @@ package com.tridevmc.davincisvessels.common.entity;
 import com.tridevmc.davincisvessels.DavincisVesselsMod;
 import com.tridevmc.davincisvessels.client.control.VesselControllerClient;
 import com.tridevmc.davincisvessels.client.gui.ContainerVessel;
-import com.tridevmc.davincisvessels.client.gui.GuiVessel;
 import com.tridevmc.davincisvessels.common.IElementProvider;
 import com.tridevmc.davincisvessels.common.api.tileentity.ITileEngineModifier;
 import com.tridevmc.davincisvessels.common.control.EnumVesselControlType;
@@ -16,51 +15,43 @@ import com.tridevmc.movingworld.common.chunk.assembly.ChunkDisassembler;
 import com.tridevmc.movingworld.common.entity.EntityMovingWorld;
 import com.tridevmc.movingworld.common.entity.MovingWorldCapabilities;
 import com.tridevmc.movingworld.common.entity.MovingWorldHandlerCommon;
+import com.tridevmc.movingworld.common.network.message.MovingWorldDataRequestMessage;
 import com.tridevmc.movingworld.common.util.MathHelperMod;
 import com.tridevmc.movingworld.common.util.Vec3dMod;
 import io.netty.buffer.ByteBuf;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.EntityType;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.MobEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.inventory.container.Container;
-import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.CompoundNBT;
-import net.minecraft.network.IPacket;
-import net.minecraft.network.datasync.DataParameter;
-import net.minecraft.network.datasync.DataSerializers;
-import net.minecraft.network.datasync.EntityDataManager;
-import net.minecraft.particles.ParticleTypes;
-import net.minecraft.potion.Effect;
-import net.minecraft.potion.EffectInstance;
-import net.minecraft.tileentity.TileEntity;
-import net.minecraft.util.ResourceLocation;
-import net.minecraft.util.math.AxisAlignedBB;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.MathHelper;
-import net.minecraft.util.math.RayTraceResult;
-import net.minecraft.util.text.StringTextComponent;
-import net.minecraft.world.World;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
-import net.minecraftforge.fml.LogicalSide;
-import net.minecraftforge.fml.common.thread.EffectiveSide;
-import net.minecraftforge.fml.network.NetworkHooks;
-import net.minecraftforge.registries.ForgeRegistries;
-import net.minecraftforge.registries.IForgeRegistry;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Input;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.phys.AABB;
 import org.apache.commons.lang3.tuple.ImmutablePair;
 
-import java.util.Set;
+import java.util.Objects;
 
 public class EntityVessel extends EntityMovingWorld implements IElementProvider<ContainerVessel> {
 
-    public static final DataParameter<Float> ENGINE_POWER = EntityDataManager.createKey(EntityVessel.class, DataSerializers.FLOAT);
-    public static final DataParameter<Boolean> CAN_MOVE = EntityDataManager.createKey(EntityVessel.class, DataSerializers.BOOLEAN);
-    public static final DataParameter<Boolean> CAN_SUBMERGE = EntityDataManager.createKey(EntityVessel.class, DataSerializers.BOOLEAN);
-    public static final DataParameter<Byte> IS_SUBMERGED = EntityDataManager.createKey(EntityVessel.class, DataSerializers.BYTE);
+    public static final EntityDataAccessor<Float> ENGINE_POWER = SynchedEntityData.defineId(EntityVessel.class, EntityDataSerializers.FLOAT);
+    public static final EntityDataAccessor<Boolean> CAN_MOVE = SynchedEntityData.defineId(EntityVessel.class, EntityDataSerializers.BOOLEAN);
+    public static final EntityDataAccessor<Boolean> CAN_SUBMERGE = SynchedEntityData.defineId(EntityVessel.class, EntityDataSerializers.BOOLEAN);
+    public static final EntityDataAccessor<Byte> IS_SUBMERGED = SynchedEntityData.defineId(EntityVessel.class, EntityDataSerializers.BYTE);
 
     public static final float BASE_FORWARD_SPEED = 0.005F, BASE_TURN_SPEED = 0.5F, BASE_LIFT_SPEED = 0.004F;
     public VesselCapabilities capabilities;
@@ -70,108 +61,57 @@ public class EntityVessel extends EntityMovingWorld implements IElementProvider<
     private int driftCooldown = 0;
     private boolean submerge;
 
-    public EntityVessel(World world) {
-        super((EntityType<? extends EntityMovingWorld>) DavincisVesselsMod.CONTENT.entityTypes.get(EntityVessel.class), world);
+    public EntityVessel(Level world) {
+        super(DavincisVesselsMod.CONTENT.entityVessel, world);
         capabilities = new VesselCapabilities(this, true);
-    }
-
-    @Override
-    public EntityType<?> getType() {
-        return DavincisVesselsMod.CONTENT.entityTypes.get(EntityVessel.class);
-    }
-
-    @Override
-    public void assembleResultEntity() {
-        super.assembleResultEntity();
     }
 
     @Override
     public void baseTick() {
         super.baseTick();
 
-        if (world != null) {
-            if (!world.isRemote) {
-                driftCooldown -= 1;
-                boolean hasEngines = false;
-                if (capabilities.getEngines() != null) {
-                    if (capabilities.getEngines().isEmpty())
-                        hasEngines = false;
-                    else {
-                        hasEngines = capabilities.getEnginePower() > 0;
-                    }
-                }
-                if (DavincisVesselsMod.CONFIG.enginesMandatory)
-                    getDataManager().set(CAN_MOVE, hasEngines);
-                else
-                    getDataManager().set(CAN_MOVE, true);
-            }
-            if (world.isRemote) {
-                if (dataManager != null && !dataManager.isEmpty() && dataManager.isDirty()) {
-                    submerge = dataManager.get(IS_SUBMERGED) == new Byte((byte) 1);
-                }
-            }
+        if (!level().isClientSide()) {
+            driftCooldown -= 1;
+            boolean hasEngines = capabilities.getEngines() != null && capabilities.getEnginePower() > 0;
+            getEntityData().set(CAN_MOVE, !DavincisVesselsMod.CONFIG.enginesMandatory || hasEngines);
+        } else {
+            submerge = getSubmerge();
         }
     }
 
     @Override
-    public ItemStack getPickedResult(RayTraceResult target) {
+    public ItemStack getPickResult() {
         return new ItemStack(DavincisVesselsMod.CONTENT.blockHelm);
     }
 
     public boolean getSubmerge() {
-        return !getDataManager().isEmpty() ? (getDataManager().get(IS_SUBMERGED) == (byte) 1) : false;
+        return getEntityData().get(IS_SUBMERGED) == (byte) 1;
     }
 
     public void setSubmerge(boolean submerge) {
         this.submerge = submerge;
-        if (world != null && !world.isRemote) {
-            getDataManager().set(IS_SUBMERGED, submerge ? new Byte((byte) 1) : new Byte((byte) 0));
-            if (getMobileChunk().marker != null && getMobileChunk().marker.tile instanceof TileHelm) {
-                TileHelm helm = (TileHelm) getMobileChunk().marker.tile;
-
+        if (!level().isClientSide()) {
+            getEntityData().set(IS_SUBMERGED, submerge ? (byte) 1 : (byte) 0);
+            if (getMobileChunk().marker != null && getMobileChunk().marker.tile instanceof TileHelm helm) {
                 helm.submerge = submerge;
             }
         }
     }
 
     @Override
-    public AxisAlignedBB getCollisionBox(Entity entity) {
-        if (entity != null) {
-            if (entity instanceof EntityMovingWorld) {
-                EntityMovingWorld entityMovingWorld = (EntityMovingWorld) entity;
-                return entityMovingWorld.getBoundingBox();
-            }
-            if (entity instanceof EntitySeat || entity.getRidingEntity() instanceof EntitySeat
-                    || entity instanceof MobEntity)
-                return new AxisAlignedBB(0, 0, 0, 0, 0, 0);
-        }
-        return new AxisAlignedBB(0, 0, 0, 0, 0, 0);
-    }
-
-    @Override
     public MovingWorldHandlerCommon getHandler() {
-        if (handler == null) {
-            if (EffectiveSide.get() == LogicalSide.CLIENT) {
-                handler = new VesselHandlerClient(this);
-                handler.setMovingWorld(this);
-            } else {
-                handler = new VesselHandlerServer(this);
-                handler.setMovingWorld(this);
-            }
-        }
         return handler;
     }
 
     @Override
-    public void initMovingWorld() {
-        dataManager.register(ENGINE_POWER, 0F);
-        dataManager.register(CAN_MOVE, false);
-        dataManager.register(CAN_SUBMERGE, false);
-        dataManager.register(IS_SUBMERGED, (byte) 0);
+    public void initMovingWorld(SynchedEntityData.Builder builder) {
+        builder.define(ENGINE_POWER, 0F);
+        builder.define(CAN_MOVE, false);
+        builder.define(CAN_SUBMERGE, false);
+        builder.define(IS_SUBMERGED, (byte) 0);
     }
 
     @Override
-    @OnlyIn(Dist.CLIENT)
     public void initMovingWorldClient() {
         handler = new VesselHandlerClient(this);
         controller = new VesselControllerClient();
@@ -206,20 +146,18 @@ public class EntityVessel extends EntityMovingWorld implements IElementProvider<
             BlockPos worldAnchor = closestRelation.getRight().pos;
             super.alignToGrid(true);
 
-            float yaw = Math.round(rotationYaw / 90F) * 90F;
+            float yaw = Math.round(getYRot() / 90F) * 90F;
             yaw = (float) Math.toRadians(yaw);
             float ox = -getMobileChunk().getCenterX();
             float oz = -getMobileChunk().getCenterZ();
-            Vec3dMod vecB = new Vec3dMod(chunkAnchor.getX() + ox, 0, chunkAnchor.getZ() + oz);
-            Vec3dMod vec = vecB;
+            Vec3dMod vec = new Vec3dMod(chunkAnchor.getX() + ox, 0, chunkAnchor.getZ() + oz);
             vec = vec.rotateAroundY(yaw);
 
             BlockPos pos = new BlockPos(MathHelperMod.round_double(vec.x), 0, MathHelperMod.round_double(vec.z));
-            setPositionAndUpdate(
-                    worldAnchor.getX() + -pos.getX(), worldAnchor.getY() + 2, worldAnchor.getZ() + -pos.getZ());
+            setPos(worldAnchor.getX() + -pos.getX(), worldAnchor.getY() + 2, worldAnchor.getZ() + -pos.getZ());
 
             super.alignToGrid(false);
-            updatePassenger(getControllingPassenger());
+            updatePassengerPosition(getControllingPassenger(), riderDestination, 1);
 
             return true;
         }
@@ -243,13 +181,13 @@ public class EntityVessel extends EntityMovingWorld implements IElementProvider<
     }
 
     @Override
-    public void writeMovingWorldNBT(CompoundNBT tag) {
+    public void writeMovingWorldNBT(CompoundTag tag) {
         tag.putBoolean("submerge", submerge);
     }
 
     @Override
-    public void readMovingWorldNBT(CompoundNBT tag) {
-        setSubmerge(tag.getBoolean("submerge"));
+    public void readMovingWorldNBT(CompoundTag tag) {
+        setSubmerge(tag.getBooleanOr("submerge", false));
     }
 
     @Override
@@ -267,12 +205,12 @@ public class EntityVessel extends EntityMovingWorld implements IElementProvider<
                     updatePassengerPosition(prevRiddenByEntity, riderDestination, 1);
                     disassemble(false);
                 } else {
-                    if (!world.isRemote && isFlying()) {
+                    if (!level().isClientSide() && isFlying()) {
                         driftCooldown = 20 * 6;
-                        EntityParachute parachute = new EntityParachute(world, this, riderDestination);
-                        if (world.addEntity(parachute)) {
+                        EntityParachute parachute = new EntityParachute(level(), this, riderDestination);
+                        if (hasRoomBelow(parachute) && level().addFreshEntity(parachute)) {
+                            prevRiddenByEntity.setShiftKeyDown(false);
                             prevRiddenByEntity.startRiding(parachute);
-                            prevRiddenByEntity.setSneaking(false);
                         }
                     }
                 }
@@ -282,7 +220,7 @@ public class EntityVessel extends EntityMovingWorld implements IElementProvider<
 
         if (getControllingPassenger() == null || !capabilities.canMove()) {
             if (isFlying()) {
-                this.setMotion(this.getMotion().subtract(0, BASE_LIFT_SPEED * 0.2F, 0));
+                this.setDeltaMovement(this.getDeltaMovement().subtract(0, BASE_LIFT_SPEED * 0.2F, 0));
             }
         } else {
             handlePlayerControl();
@@ -290,54 +228,91 @@ public class EntityVessel extends EntityMovingWorld implements IElementProvider<
         }
     }
 
+    private boolean hasRoomBelow(EntityParachute parachute) {
+        AABB start = parachute.getBoundingBox();
+        AABB belowHull = start.move(0, getY() - 2 - start.minY, 0);
+        return level().noBlockCollision(parachute, start.minmax(belowHull));
+    }
+
+    public BlockPos getPilotSeat() {
+        return riderDestination.relative(frontDirection.getOpposite());
+    }
+
     @Override
     public void updatePassengerPosition(Entity passenger, BlockPos riderDestination, int flags) {
         super.updatePassengerPosition(passenger, riderDestination, flags);
 
-        if (submerge && passenger instanceof LivingEntity && world != null && !world.isRemote) {
-            //Apply water breathing so we don't die and apply night vision so we're not blind.
+        if (passenger != null && Objects.equals(passenger, getControllingPassenger())) {
+            boolean seated = DavincisVesselsMod.BLOCK_CONFIG.isSeat(getMobileChunk().getBlockState(getPilotSeat()).getBlock());
+            passenger.setPos(passenger.getX(), passenger.getY() - (seated ? 0.3D : 0.63D), passenger.getZ());
+        }
 
-            LivingEntity livingPassenger = (LivingEntity) passenger;
-            IForgeRegistry<Effect> potions = ForgeRegistries.POTIONS;
-            Effect waterBreathing = potions.getValue(new ResourceLocation("water_breathing"));
-            if (livingPassenger.getActivePotionEffect(waterBreathing) == null ||
-                    livingPassenger.getActivePotionEffect(waterBreathing).getDuration() <= 20 * 11)
-                livingPassenger.addPotionEffect(new EffectInstance(waterBreathing, 20 * 12, 1));
-            Effect nightVision = potions.getValue(new ResourceLocation("night_vision"));
-            if (livingPassenger.getActivePotionEffect(nightVision) == null ||
-                    livingPassenger.getActivePotionEffect(nightVision).getDuration() <= 20 * 11)
-                livingPassenger.addPotionEffect(new EffectInstance(nightVision, 20 * 12, 1));
+        if (submerge && !level().isClientSide()) {
+            //Apply water breathing so we don't die and apply night vision so we're not blind.
+            Entity rider = passenger instanceof EntitySeat ? passenger.getFirstPassenger() : passenger;
+            if (rider instanceof LivingEntity livingPassenger) {
+                addUnderwaterEffect(livingPassenger, MobEffects.WATER_BREATHING);
+                addUnderwaterEffect(livingPassenger, MobEffects.NIGHT_VISION);
+            }
         }
     }
 
-    /**
-     * Currently overridden for future combat system.
-     */
-    protected String getHurtSound() {
-        return "mob.irongolem.hit";
+    private void addUnderwaterEffect(LivingEntity passenger, Holder<MobEffect> effect) {
+        MobEffectInstance active = passenger.getEffect(effect);
+        if (active == null || !active.isInfiniteDuration() && active.getDuration() <= 20 * 11)
+            passenger.addEffect(new MobEffectInstance(effect, 20 * 12, 1));
     }
 
-    /**
-     * Currently overridden for future combat system.
-     */
-    protected String getDeathSound() {
-        return "mob.irongolem.death";
+    public float getFrontYaw() {
+        return frontDirection.toYRot() - getYRot();
     }
 
     @Override
-    @OnlyIn(Dist.CLIENT)
+    protected void applyYawToEntity(Entity entityToUpdate) {
+        if (!level().isClientSide() || !(entityToUpdate instanceof Player player)) {
+            return;
+        }
+        float turn = -Mth.wrapDegrees(getYRot() - yRotO);
+        if (player.isLocalPlayer()) {
+            player.setYRot(player.getYRot() + turn);
+            player.setYHeadRot(player.getYHeadRot() + turn);
+        }
+        if (Objects.equals(player, getControllingPassenger())) {
+            player.setYBodyRot(getFrontYaw());
+            player.yBodyRotO = player.yBodyRot - turn;
+        }
+    }
+
+    @Override
+    protected void addPassenger(Entity passenger) {
+        super.addPassenger(passenger);
+        if (level().isClientSide() && Objects.equals(passenger, getControllingPassenger())) {
+            passenger.setYRot(getFrontYaw());
+            passenger.setYHeadRot(getFrontYaw());
+        }
+    }
+
+    @Override
+    protected void removePassenger(Entity passenger) {
+        if (Objects.equals(passenger, getControllingPassenger())) {
+            controller.releaseControl();
+        }
+        super.removePassenger(passenger);
+    }
+
+    @Override
     public void spawnParticles(double horvel) {
         if (capabilities.getEngines() != null && !capabilities.getEngines().isEmpty()) {
-            Vec3dMod vec = Vec3dMod.getOrigin();
-            float yaw = (float) Math.toRadians(rotationYaw);
+            float yaw = (float) Math.toRadians(getYRot());
             for (ITileEngineModifier engine : capabilities.getEngines()) {
                 if (engine.getPowerIncrement(capabilities) != 0F) {
-                    vec = vec.setX(((TileEntity) engine).getPos().getX() - getMobileChunk().getCenterX() + 0.5f);
-                    vec = vec.setY(((TileEntity) engine).getPos().getY());
-                    vec = vec.setZ(((TileEntity) engine).getPos().getZ() - getMobileChunk().getCenterZ() + 0.5f);
+                    BlockPos pos = ((BlockEntity) engine).getBlockPos();
+                    Vec3dMod vec = new Vec3dMod(pos.getX() - getMobileChunk().getCenterX() + 0.5f,
+                            pos.getY() - getMobileChunk().minY(),
+                            pos.getZ() - getMobileChunk().getCenterZ() + 0.5f);
                     vec = vec.rotateAroundY(yaw);
-                    world.addParticle(ParticleTypes.LARGE_SMOKE,
-                            posX + vec.x, posY + vec.y + 1d, posZ + vec.z, 0d, 0d, 0d);
+                    level().addParticle(ParticleTypes.LARGE_SMOKE,
+                            getX() + vec.x, getY() + vec.y + 1d, getZ() + vec.z, 0d, 0d, 0d);
                 }
             }
         }
@@ -346,16 +321,15 @@ public class EntityVessel extends EntityMovingWorld implements IElementProvider<
     public int getBelowWater() {
         byte b0 = 5;
         int blocksPerMeter = (int) (b0 * (getBoundingBox().maxY - getBoundingBox().minY));
-        AxisAlignedBB axisalignedbb = new AxisAlignedBB(0D, 0D, 0D, 0D, 0D, 0D);
         int belowWater = 0;
         for (; belowWater < blocksPerMeter; belowWater++) {
             double d1 = getBoundingBox().minY
                     + (getBoundingBox().maxY - getBoundingBox().minY) * belowWater / blocksPerMeter;
             double d2 = getBoundingBox().minY
                     + (getBoundingBox().maxY - getBoundingBox().minY) * (belowWater + 1) / blocksPerMeter;
-            axisalignedbb = new AxisAlignedBB(getBoundingBox().minX, d1, getBoundingBox().minZ, getBoundingBox().maxX, d2, getBoundingBox().maxZ);
+            AABB axisalignedbb = new AABB(getBoundingBox().minX, d1, getBoundingBox().minZ, getBoundingBox().maxX, d2, getBoundingBox().maxZ);
 
-            if (!isAABBInLiquidNotFall(world, axisalignedbb)) {
+            if (!isAABBInLiquidNotFall(level(), axisalignedbb)) {
                 break;
             }
         }
@@ -368,21 +342,8 @@ public class EntityVessel extends EntityMovingWorld implements IElementProvider<
         boolean submergeMode = getSubmerge();
 
         byte b0 = 5;
-        int blocksPerMeter = (int) (b0 * (getBoundingBox().maxY - getBoundingBox().minY));
         float waterVolume = 0F;
-        AxisAlignedBB axisalignedbb = new AxisAlignedBB(0D, 0D, 0D, 0D, 0D, 0D);
-        int belowWater = 0;
-        for (; belowWater < blocksPerMeter; belowWater++) {
-            double d1 = getBoundingBox().minY
-                    + (getBoundingBox().maxY - getBoundingBox().minY) * belowWater / blocksPerMeter;
-            double d2 = getBoundingBox().minY
-                    + (getBoundingBox().maxY - getBoundingBox().minY) * (belowWater + 1) / blocksPerMeter;
-            axisalignedbb = new AxisAlignedBB(getBoundingBox().minX, d1, getBoundingBox().minZ, getBoundingBox().maxX, d2, getBoundingBox().maxZ);
-
-            if (!isAABBInLiquidNotFall(world, axisalignedbb)) {
-                break;
-            }
-        }
+        int belowWater = getBelowWater();
         if (belowWater > 0 && layeredBlockVolumeCount != null) {
             int k = belowWater / b0;
             for (int y = 0; y <= k && y < layeredBlockVolumeCount.length; y++) {
@@ -394,7 +355,7 @@ public class EntityVessel extends EntityMovingWorld implements IElementProvider<
             }
         }
 
-        if (onGround) {
+        if (onGround()) {
             setFlying(false);
         }
 
@@ -403,15 +364,15 @@ public class EntityVessel extends EntityMovingWorld implements IElementProvider<
             setFlying(false);
             float buoyancyforce = 1F * waterVolume * gravity; //F = rho * V * g (Archimedes' principle)
             float mass = getMovingWorldCapabilities().getMass();
-            setMotion(getMotion().add(0, buoyancyforce / mass, 0));
+            setDeltaMovement(getDeltaMovement().add(0, buoyancyforce / mass, 0));
         }
 
         if (DavincisVesselsMod.CONFIG.enableVesselDownfall) {
             if (!isFlying() || (submergeMode && belowWater <= (getMobileChunk().maxY() * 5 / 3 * 2)))
-                setMotion(getMotion().subtract(0, gravity, 0));
+                setDeltaMovement(getDeltaMovement().subtract(0, gravity, 0));
         } else {
             if (!capabilities.canFly() && !capabilities.canSubmerge())
-                setMotion(getMotion().subtract(0, gravity, 0));
+                setDeltaMovement(getDeltaMovement().subtract(0, gravity, 0));
         }
 
         super.handleServerUpdate(horizontalVelocity);
@@ -420,15 +381,15 @@ public class EntityVessel extends EntityMovingWorld implements IElementProvider<
     @Override
     public void handleServerUpdatePreRotation() {
         if (DavincisVesselsMod.CONFIG.vesselControlType == EnumVesselControlType.VANILLA) {
-            double newYaw = rotationYaw;
-            double dx = prevPosX - posX;
-            double dz = prevPosZ - posZ;
+            double newYaw = getYRot();
+            double dx = xo - getX();
+            double dz = zo - getZ();
 
             if (getControllingPassenger() != null && !isBraking() && dx * dx + dz * dz > 0.01D) {
-                newYaw = 270F - Math.toDegrees(Math.atan2(dz, dx)) + frontDirection.getHorizontalIndex() * 90F;
+                newYaw = 270F - Math.toDegrees(Math.atan2(dz, dx)) + frontDirection.get2DDataValue() * 90F;
             }
 
-            double deltayaw = MathHelper.wrapDegrees(newYaw - rotationYaw);
+            double deltayaw = Mth.wrapDegrees(newYaw - getYRot());
             double maxyawspeed = 2D;
             if (deltayaw > maxyawspeed) {
                 deltayaw = maxyawspeed;
@@ -437,31 +398,30 @@ public class EntityVessel extends EntityMovingWorld implements IElementProvider<
                 deltayaw = -maxyawspeed;
             }
 
-            rotationYaw = (float) (rotationYaw + deltayaw);
+            setYRot((float) (getYRot() + deltayaw));
         }
     }
 
     @Override
     public boolean disassemble(boolean overwrite) {
-        if (world.isRemote)
+        if (level().isClientSide())
             return true;
 
-        updatePassenger(getControllingPassenger());
+        updatePassengerPosition(getControllingPassenger(), riderDestination, 1);
 
         ChunkDisassembler disassembler = getDisassembler();
         disassembler.overwrite = overwrite;
 
         if (!disassembler.canDisassemble(getNewAssemblyInteractor())) {
-            if (prevRiddenByEntity instanceof PlayerEntity) {
-                StringTextComponent testMessage = new StringTextComponent("Cannot disassemble vessel here");
-                ((PlayerEntity) prevRiddenByEntity).sendStatusMessage(testMessage, true);
+            if (prevRiddenByEntity instanceof Player player) {
+                player.sendOverlayMessage(Component.literal("Cannot disassemble vessel here"));
             }
             return false;
         }
 
         AssembleResult result = disassembler.doDisassemble(getNewAssemblyInteractor());
         if (result.getMovingWorldMarker() != null) {
-            TileEntity te = result.getMovingWorldMarker().tile;
+            BlockEntity te = result.getMovingWorldMarker().tile;
             if (te instanceof TileHelm) {
                 ((TileHelm) te).setAssembleResult(result);
                 ((TileHelm) te).setInfo(getInfo());
@@ -472,35 +432,32 @@ public class EntityVessel extends EntityMovingWorld implements IElementProvider<
     }
 
     private void handlePlayerControl() {
-        if (getControllingPassenger() instanceof LivingEntity && ((VesselCapabilities) getMovingWorldCapabilities()).canMove()) {
-            double throttle = ((LivingEntity) getControllingPassenger()).moveForward;
+        if (getControllingPassenger() instanceof ServerPlayer pilot && ((VesselCapabilities) getMovingWorldCapabilities()).canMove()) {
+            Input input = pilot.getLastClientInput();
+            double throttle = Boolean.compare(input.forward(), input.backward());
             if (isFlying()) {
                 throttle *= 0.5D;
             }
 
             if (DavincisVesselsMod.CONFIG.vesselControlType == EnumVesselControlType.DAVINCIS) {
-                Vec3dMod vec = new Vec3dMod(getControllingPassenger().getMotion().x, 0D, getControllingPassenger().getMotion().z);
-                vec.rotateAroundY((float) Math.toRadians(getControllingPassenger().rotationYaw));
-
-                double steer = ((LivingEntity) getControllingPassenger()).moveStrafing;
+                double steer = Boolean.compare(input.left(), input.right());
                 motionYaw += steer * BASE_TURN_SPEED * capabilities.getRotationMult()
                         * DavincisVesselsMod.CONFIG.turnSpeed;
 
-                float yaw = (float) Math.toRadians(180F - rotationYaw + frontDirection.getHorizontalIndex() * 90F);
-                vec = vec.setX(getMotion().x);
-                vec = vec.setZ(getMotion().z);
+                float yaw = (float) Math.toRadians(180F - getYRot() + frontDirection.get2DDataValue() * 90F);
+                Vec3dMod vec = new Vec3dMod(getDeltaMovement().x, 0D, getDeltaMovement().z);
                 vec = vec.rotateAroundY(yaw);
                 vec = vec.setX(vec.x * 0.9D);
                 vec = vec.setZ(vec.z - throttle * BASE_FORWARD_SPEED * capabilities.getSpeedMult());
                 vec = vec.rotateAroundY(-yaw);
-                vec = vec.setY(getMotion().y);
-                this.setMotion(vec);
+                vec = vec.setY(getDeltaMovement().y);
+                this.setDeltaMovement(vec);
             } else if (DavincisVesselsMod.CONFIG.vesselControlType == EnumVesselControlType.VANILLA) {
                 if (throttle > 0.0D) {
-                    double dsin = -Math.sin(Math.toRadians(getControllingPassenger().rotationYaw));
-                    double dcos = Math.cos(Math.toRadians(getControllingPassenger().rotationYaw));
+                    double dsin = -Math.sin(Math.toRadians(pilot.getYRot()));
+                    double dcos = Math.cos(Math.toRadians(pilot.getYRot()));
 
-                    this.setMotion(this.getMotion().add(dsin * BASE_FORWARD_SPEED * capabilities.speedMultiplier, 0,
+                    this.setDeltaMovement(this.getDeltaMovement().add(dsin * BASE_FORWARD_SPEED * capabilities.speedMultiplier, 0,
                             dcos * BASE_FORWARD_SPEED * capabilities.speedMultiplier));
                 }
             }
@@ -511,7 +468,7 @@ public class EntityVessel extends EntityMovingWorld implements IElementProvider<
                 alignToGrid(true);
             } else if (isBraking()) {
                 float yMult = isFlying() ? capabilities.brakeMult : 1;
-                this.setMotion(this.getMotion().mul(capabilities.brakeMult, yMult, capabilities.brakeMult));
+                this.setDeltaMovement(this.getDeltaMovement().multiply(capabilities.brakeMult, yMult, capabilities.brakeMult));
             } else if (controller.getVesselControl() < 3 && capabilities.canFly()) {
                 int i;
                 if (controller.getVesselControl() == 2) {
@@ -520,18 +477,14 @@ public class EntityVessel extends EntityMovingWorld implements IElementProvider<
                 } else {
                     i = -1;
                 }
-                this.setMotion(this.getMotion().add(0, i * BASE_LIFT_SPEED * capabilities.getLiftMult(), 0));
-                // TODO: Achievements are gone.
-                //if (getControllingPassenger() != null && getControllingPassenger() instanceof EntityPlayer
-                //        && !((EntityPlayer) getControllingPassenger()).hasAchievement(DavincisVesselsContent.achievementFlyVessel))
-                //    ((EntityPlayer) getControllingPassenger()).addStat(DavincisVesselsContent.achievementFlyVessel);
+                this.setDeltaMovement(this.getDeltaMovement().add(0, i * BASE_LIFT_SPEED * capabilities.getLiftMult(), 0));
             }
         }
     }
 
     @Override
-    public boolean canBePushed() {
-        return !removed && getControllingPassenger() == null && driftCooldown <= 0;
+    public boolean isPushable() {
+        return super.isPushable() && driftCooldown <= 0;
     }
 
     @Override
@@ -540,13 +493,12 @@ public class EntityVessel extends EntityMovingWorld implements IElementProvider<
     }
 
     public boolean areSubmerged() {
-        int belowWater = getBelowWater();
-
-        return getSubmerge() && belowWater > 0;
+        return getSubmerge() && getBelowWater() > 0;
     }
 
     @Override
     public void readMovingWorldSpawnData(ByteBuf data) {
+        new MovingWorldDataRequestMessage(this).sendToServer();
     }
 
     @Override
@@ -578,32 +530,16 @@ public class EntityVessel extends EntityMovingWorld implements IElementProvider<
         //interactor.transferToCapabilities(getMovingWorldCapabilities());
     }
 
-    @Override
-    public void fillAirBlocks(Set<BlockPos> set, BlockPos pos) {
-        super.fillAirBlocks(set, pos);
-    }
-
     public VesselControllerCommon getController() {
         return controller;
     }
 
     public boolean canSubmerge() {
-        return !dataManager.isEmpty() ? dataManager.get(CAN_SUBMERGE) : false;
-    }
-
-    @OnlyIn(Dist.CLIENT)
-    @Override
-    public Screen createScreen(ContainerVessel container, PlayerEntity player) {
-        return new GuiVessel(container);
+        return entityData.get(CAN_SUBMERGE);
     }
 
     @Override
-    public Container createMenu(int window, PlayerInventory playerInventory, PlayerEntity playerIn) {
+    public AbstractContainerMenu createMenu(int window, Inventory playerInventory, Player playerIn) {
         return new ContainerVessel(window, this, playerIn);
-    }
-
-    @Override
-    public IPacket<?> createSpawnPacket() {
-        return NetworkHooks.getEntitySpawningPacket(this);
     }
 }

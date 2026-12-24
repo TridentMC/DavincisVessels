@@ -1,12 +1,12 @@
 package com.tridevmc.davincisvessels.common.util;
 
-import net.minecraft.nbt.CompoundNBT;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.Vec3i;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Vec3i;
+import net.minecraft.nbt.CompoundTag;
 
 public class NBTTagUtils {
 
-    public static void writeVec3iToNBT(CompoundNBT tag, String prefix, Vec3i vec3i) {
+    public static void writeVec3iToNBT(CompoundTag tag, String prefix, Vec3i vec3i) {
         if (tag == null || vec3i == null)
             return;
 
@@ -15,10 +15,10 @@ public class NBTTagUtils {
         tag.putInt(prefix + "VecZ", vec3i.getZ());
     }
 
-    public static Vec3i readVec3iFromNBT(CompoundNBT tag, String prefix) {
-        return new BlockPos(tag.getInt(prefix + "VecX"),
-                tag.getInt(prefix + "VecY"),
-                tag.getInt(prefix + "VecZ"));
+    public static BlockPos readVec3iFromNBT(CompoundTag tag, String prefix) {
+        return new BlockPos(tag.getIntOr(prefix + "VecX", 0),
+                tag.getIntOr(prefix + "VecY", 0),
+                tag.getIntOr(prefix + "VecZ", 0));
     }
 
 }

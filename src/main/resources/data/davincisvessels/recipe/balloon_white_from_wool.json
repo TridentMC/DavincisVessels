@@ -1,0 +1,10 @@
+{
+  "type": "crafting_shapeless",
+  "ingredients": [
+    "minecraft:white_wool",
+    "minecraft:string"
+  ],
+  "result": {
+    "id": "davincisvessels:white_balloon"
+  }
+}

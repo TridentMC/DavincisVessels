@@ -1,0 +1,5 @@
+version = rootProject.movingWorldVersion
+
+dependencies {
+    shade "com.tridevmc.compound:compound-all:${rootProject.compoundVersion}"
+}

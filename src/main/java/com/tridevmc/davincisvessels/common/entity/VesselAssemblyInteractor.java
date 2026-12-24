@@ -8,34 +8,21 @@ import com.tridevmc.davincisvessels.common.tileentity.AnchorInstance;
 import com.tridevmc.davincisvessels.common.tileentity.TileAnchorPoint;
 import com.tridevmc.davincisvessels.common.tileentity.TileEntitySecuredBed;
 import com.tridevmc.davincisvessels.common.tileentity.TileHelm;
-import com.tridevmc.movingworld.MovingWorldMod;
 import com.tridevmc.movingworld.common.chunk.LocatedBlock;
 import com.tridevmc.movingworld.common.chunk.MovingWorldAssemblyInteractor;
+import com.tridevmc.movingworld.common.chunk.assembly.AssembleResult;
 import com.tridevmc.movingworld.common.chunk.assembly.CanAssemble;
 import io.netty.buffer.ByteBuf;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.nbt.CompoundNBT;
-import net.minecraft.tileentity.TileEntity;
-import net.minecraft.util.Direction;
-import net.minecraft.world.World;
-import net.minecraftforge.registries.ForgeRegistries;
-
-import java.util.List;
-import java.util.stream.Collectors;
-
-import static com.tridevmc.movingworld.common.chunk.assembly.AssembleResult.ResultType.RESULT_NONE;
+import net.minecraft.core.Direction;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
 
 public class VesselAssemblyInteractor extends MovingWorldAssemblyInteractor {
 
-    private static List allowedBlocks = ForgeRegistries.BLOCKS.getEntries().stream()
-            .filter(e -> e.getKey().getNamespace().equals(DavincisVesselsMod.MOD_ID) && !e.getKey().getPath().equals("buffer"))
-            .collect(Collectors.toList());
-
     private int balloonCount;
-
-    public VesselAssemblyInteractor() {
-    }
 
     @Override
     public void toByteBuf(ByteBuf byteBuf) {
@@ -44,7 +31,7 @@ public class VesselAssemblyInteractor extends MovingWorldAssemblyInteractor {
 
     @Override
     public MovingWorldAssemblyInteractor fromByteBuf(byte resultCode, ByteBuf buf) {
-        if (resultCode == RESULT_NONE.toByte()) {
+        if (resultCode == AssembleResult.ResultType.RESULT_NONE.toByte()) {
             return new VesselAssemblyInteractor();
         }
         int balloons = buf.readInt();
@@ -56,9 +43,9 @@ public class VesselAssemblyInteractor extends MovingWorldAssemblyInteractor {
     }
 
     @Override
-    public MovingWorldAssemblyInteractor fromNBT(CompoundNBT tag, World world) {
+    public MovingWorldAssemblyInteractor fromNBT(CompoundTag tag, Level world) {
         VesselAssemblyInteractor mov = new VesselAssemblyInteractor();
-        mov.setBalloonCount(tag.getInt("balloonCount"));
+        mov.setBalloonCount(tag.getIntOr("balloonCount", 0));
         return mov;
     }
 
@@ -66,11 +53,7 @@ public class VesselAssemblyInteractor extends MovingWorldAssemblyInteractor {
     public void blockAssembled(LocatedBlock locatedBlock) {
         Block block = locatedBlock.state.getBlock();
         if (block instanceof IBlockBalloon) {
-            try {
-                balloonCount += ((IBlockBalloon) block).getBalloonWorth(locatedBlock.tile);
-            } catch (NullPointerException e) {
-                MovingWorldMod.LOG.error("IBlockBalloon didn't check if something was null or not, report to mod author of the following block, " + block.toString());
-            }
+            balloonCount += ((IBlockBalloon) block).getBalloonWorth(locatedBlock.tile);
         } else if (DavincisVesselsMod.BLOCK_CONFIG.isBalloon(block)) {
             balloonCount++;
         }
@@ -78,38 +61,28 @@ public class VesselAssemblyInteractor extends MovingWorldAssemblyInteractor {
 
     @Override
     public void blockDisassembled(LocatedBlock locatedBlock) {
-        super.blockDisassembled(locatedBlock); // Currently unimplemented but leaving there just in case.
+        super.blockDisassembled(locatedBlock);
 
-        if (locatedBlock.state.getBlock() == DavincisVesselsMod.CONTENT.blockSecuredBed) {
-            if (locatedBlock.tile instanceof TileEntitySecuredBed) {
-                TileEntitySecuredBed securedBed = (TileEntitySecuredBed) locatedBlock.tile;
-
-                securedBed.doMove = true;
-                ConnectionHandler.playerBedMap.remove(securedBed.getPlayerID());
-                securedBed.addToConnectionMap(securedBed.getPlayerID());
-                securedBed.moveBed(locatedBlock.pos);
-            }
+        if (locatedBlock.tile instanceof TileEntitySecuredBed securedBed) {
+            securedBed.doMove = true;
+            ConnectionHandler.playerBedMap.remove(securedBed.getPlayerID());
+            securedBed.addToConnectionMap(securedBed.getPlayerID());
+            securedBed.moveBed(locatedBlock.pos);
         }
     }
 
     @Override
     public boolean isBlockMovingWorldMarker(Block block) {
-        if (block != null)
-            return block == DavincisVesselsMod.CONTENT.blockHelm;
-        else
-            return false;
+        return block == DavincisVesselsMod.CONTENT.blockHelm;
     }
 
     @Override
-    public boolean isTileMovingWorldMarker(TileEntity tile) {
-        if (tile != null)
-            return tile instanceof TileHelm;
-        else
-            return false;
+    public boolean isTileMovingWorldMarker(BlockEntity tile) {
+        return tile instanceof TileHelm;
     }
 
     @Override
-    public CanAssemble isBlockAllowed(World world, LocatedBlock lb) {
+    public CanAssemble isBlockAllowed(Level world, LocatedBlock lb) {
         BlockState state = lb.state;
         CanAssemble canAssemble = super.isBlockAllowed(world, lb);
 
@@ -120,18 +93,15 @@ public class VesselAssemblyInteractor extends MovingWorldAssemblyInteractor {
                 && ((TileAnchorPoint) lb.tile).getInstance().getType() == AnchorInstance.InstanceType.LAND)
             canAssemble.justCancel = true;
 
-        if (canAssemble.justCancel) {
-            canAssemble.justCancel = !allowedBlocks.contains(lb.getBlock());
-        } else {
-            canAssemble.justCancel = lb.getBlock() == DavincisVesselsMod.CONTENT.blockBuffer;
-        }
+        if (lb.getBlock() == DavincisVesselsMod.CONTENT.blockBuffer)
+            canAssemble.justCancel = true;
 
         return canAssemble;
     }
 
     @Override
     public Direction getFrontDirection(LocatedBlock marker) {
-        return marker.state.get(BlockHelm.FACING).getOpposite();
+        return marker.state.getValue(BlockHelm.FACING).getOpposite();
     }
 
     public int getBalloonCount() {
@@ -143,12 +113,12 @@ public class VesselAssemblyInteractor extends MovingWorldAssemblyInteractor {
     }
 
     @Override
-    public void writeNBTFully(CompoundNBT tag) {
+    public void writeNBTFully(CompoundTag tag) {
         writeNBTMetadata(tag);
     }
 
     @Override
-    public void writeNBTMetadata(CompoundNBT tag) {
+    public void writeNBTMetadata(CompoundTag tag) {
         tag.putInt("balloonCount", getBalloonCount());
     }
 }

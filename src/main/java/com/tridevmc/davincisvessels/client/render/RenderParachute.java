@@ -1,70 +1,66 @@
 package com.tridevmc.davincisvessels.client.render;
 
-import com.mojang.blaze3d.platform.GlStateManager;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.tridevmc.davincisvessels.common.entity.EntityParachute;
-import net.minecraft.client.renderer.BufferBuilder;
-import net.minecraft.client.renderer.Tessellator;
+import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.EntityRenderer;
-import net.minecraft.client.renderer.entity.EntityRendererManager;
-import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
-import net.minecraft.entity.Entity;
-import net.minecraft.util.ResourceLocation;
-import org.lwjgl.opengl.GL11;
+import net.minecraft.client.renderer.entity.EntityRendererProvider;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.client.renderer.rendertype.RenderTypes;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.Entity;
 
-//TODO: possible rewrite?
-public class RenderParachute extends EntityRenderer {
-    public static final ResourceLocation PARACHUTE_TEXTURE = new ResourceLocation("davincisvessels", "textures/entity/parachute.png");
+public class RenderParachute extends EntityRenderer<EntityParachute, RenderParachute.State> {
+    public static final Identifier PARACHUTE_TEXTURE = Identifier.fromNamespaceAndPath("davincisvessels", "textures/entity/parachute.png");
 
-    public ModelParachute model;
+    private final ModelParachute model;
 
-    public RenderParachute(EntityRendererManager renderManager) {
-        super(renderManager);
-        model = new ModelParachute();
-    }
-
-    public void renderParachute(EntityParachute parachute, double x, double y, double z, float yaw, float partialTicks) {
-        GlStateManager.pushMatrix();
-        GlStateManager.translatef((float) x, (float) y + (parachute != null && parachute.getControllingPassenger() != null ? parachute.getControllingPassenger().getHeight() * 2.5F : 4F), (float) z);
-
-        GlStateManager.pushMatrix();
-        GlStateManager.enableRescaleNormal();
-        GlStateManager.scalef(0.0625F, -0.0625F, -0.0625F);
-        bindEntityTexture(parachute);
-        model.render(parachute, 0F, 0F, 0F, 0F, 0F, 1F);
-        GlStateManager.disableRescaleNormal();
-        GlStateManager.popMatrix();
-
-        GlStateManager.color4f(0F, 0F, 0F, 1F);
-        GL11.glLineWidth(4F);
-        Tessellator tess = Tessellator.getInstance();
-        BufferBuilder buffer = tess.getBuffer();
-        GlStateManager.color3f(0, 0, 0);
-        buffer.begin(GL11.GL_LINES, DefaultVertexFormats.POSITION);
-        buffer.pos(0D, -3D, 0D).endVertex();
-        buffer.pos(-1D, 0D, 1D).endVertex();
-
-        buffer.pos(0D, -3D, 0D).endVertex();
-        buffer.pos(-1D, 0D, -1D).endVertex();
-
-        buffer.pos(0D, -3D, 0D).endVertex();
-        buffer.pos(1D, 0D, 1D).endVertex();
-
-        buffer.pos(0D, -3D, 0D).endVertex();
-        buffer.pos(1D, 0D, -1D).endVertex();
-        tess.draw();
-        buffer.setTranslation(0F, 0F, 0F);
-
-        GL11.glPopMatrix();
+    public RenderParachute(EntityRendererProvider.Context context) {
+        super(context);
+        this.model = new ModelParachute(context.bakeLayer(ModelParachute.LAYER));
     }
 
     @Override
-    public void doRender(Entity entity, double d0, double d1, double d2, float f, float f1) {
-        renderParachute((EntityParachute) entity, d0, d1, d2, f, f1);
+    public State createRenderState() {
+        return new State();
     }
 
     @Override
-    protected ResourceLocation getEntityTexture(Entity entity) {
-        return PARACHUTE_TEXTURE;
+    public void extractRenderState(EntityParachute parachute, State state, float partialTicks) {
+        super.extractRenderState(parachute, state, partialTicks);
+        Entity passenger = parachute.getFirstPassenger();
+        state.height = passenger != null ? passenger.getBbHeight() * 2.5F : 4F;
     }
 
+    @Override
+    public void submit(State state, PoseStack matrix, SubmitNodeCollector collector, CameraRenderState camera) {
+        matrix.pushPose();
+        matrix.translate(0F, state.height, 0F);
+
+        matrix.pushPose();
+        matrix.scale(1F, -1F, -1F);
+        collector.submitModel(this.model, state, matrix, PARACHUTE_TEXTURE, state.lightCoords, OverlayTexture.NO_OVERLAY, state.outlineColor);
+        matrix.popPose();
+
+        collector.submitCustomGeometry(matrix, RenderTypes.lines(), (pose, buffer) -> {
+            line(pose, buffer, -1F, 1F);
+            line(pose, buffer, -1F, -1F);
+            line(pose, buffer, 1F, 1F);
+            line(pose, buffer, 1F, -1F);
+        });
+        matrix.popPose();
+        super.submit(state, matrix, collector, camera);
+    }
+
+    private static void line(PoseStack.Pose pose, VertexConsumer buffer, float x, float z) {
+        buffer.addVertex(pose, 0F, -3F, 0F).setColor(0xFF000000).setNormal(pose, x, 3F, z).setLineWidth(4F);
+        buffer.addVertex(pose, x, 0F, z).setColor(0xFF000000).setNormal(pose, x, 3F, z).setLineWidth(4F);
+    }
+
+    public static class State extends EntityRenderState {
+        public float height;
+    }
 }

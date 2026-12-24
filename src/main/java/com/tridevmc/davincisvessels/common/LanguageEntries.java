@@ -46,6 +46,9 @@ public class LanguageEntries {
     public static final String GUI_VESSELINV_DECOMPILE = "gui.davincisvessels.vesselinv.decompile";
     public static final String GUI_VESSELINV_ALIGN = "gui.davincisvessels.vesselinv.align";
 
+    public static final String GUI_VESSELINV_SUBMERSE = "gui.davincisvessels.vesselinv.submerse";
+    public static final String GUI_VESSELINV_SURFACE = "gui.davincisvessels.vesselinv.surface";
+
     public static final String GUI_ANCHOR_TITLE = "gui.davincisvessels.anchor.title";
     public static final String GUI_ANCHOR_POS = "gui.davincisvessels.anchor.pos";
     public static final String GUI_ANCHOR_ID = "gui.davincisvessels.anchor.id";
@@ -60,14 +63,6 @@ public class LanguageEntries {
     public static final String GUI_ENGINE_TITLE = "gui.davincisvessels.engine.title";
 
     public static final String GUI_ITEM_TOOLTIP_SHIFT = "gui.davincisvessels.item.tooltip.shift";
-
-    public static final String ACHIEVEMENT_ASSEMBLE_FAILURE = "davincisvessels.assemble.failure";
-    public static final String ACHIEVEMENT_ASSEMBLE_SUCCESS = "davincisvessels.assemble.success";
-    public static final String ACHIEVEMENT_ASSEMBLE_MOUNT = "davincisvessels.assemble.mount";
-    public static final String ACHIEVEMENT_CREATE_HELM = "davincisvessels.create.helm";
-    public static final String ACHIEVEMENT_CREATE_ENGINE = "davincisvessels.create.engine";
-    public static final String ACHIEVEMENT_SUBMERSE_VESSEL = "davincisvessels.submerse";
-    public static final String ACHIEVEMENT_FLY_VESSEL = "davincisvessels.fly";
 
     public static final String ITEMGROUP_NAME = "itemGroup.davincisTab";
 }

@@ -2,144 +2,74 @@ package com.tridevmc.davincisvessels.common.content.block;
 
 import com.tridevmc.davincisvessels.common.DavincisUIHooks;
 import com.tridevmc.davincisvessels.common.tileentity.TileHelm;
-import net.minecraft.block.*;
-import net.minecraft.entity.LivingEntity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.entity.player.ServerPlayerEntity;
-import net.minecraft.item.BlockItemUseContext;
-import net.minecraft.item.ItemStack;
-import net.minecraft.state.BooleanProperty;
-import net.minecraft.state.StateContainer;
-import net.minecraft.tileentity.TileEntity;
-import net.minecraft.util.BlockRenderLayer;
-import net.minecraft.util.Direction;
-import net.minecraft.util.Hand;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.util.math.BlockRayTraceResult;
-import net.minecraft.util.math.shapes.ISelectionContext;
-import net.minecraft.util.math.shapes.VoxelShape;
-import net.minecraft.util.math.shapes.VoxelShapes;
-import net.minecraft.world.IBlockReader;
-import net.minecraft.world.World;
-import net.minecraftforge.common.util.FakePlayer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.DirectionalBlock;
+import net.minecraft.world.level.block.EntityBlock;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.VoxelShape;
 
-import javax.annotation.Nullable;
-
-public class BlockHelm extends DirectionalBlock implements ITileEntityProvider {
+public class BlockHelm extends DirectionalBlock implements EntityBlock {
 
     public static final BooleanProperty IS_WHEEL = BooleanProperty.create("wheel");
 
+    private static final VoxelShape NORTH_SHAPE = Block.box(1, 0, 2, 15, 16, 13);
+    private static final VoxelShape SOUTH_SHAPE = Block.box(1, 0, 3, 15, 16, 14);
+    private static final VoxelShape WEST_SHAPE = Block.box(2, 0, 1, 13, 16, 15);
+    private static final VoxelShape EAST_SHAPE = Block.box(3, 0, 1, 14, 16, 15);
+
     public BlockHelm(Properties properties) {
-        super(properties.sound(SoundType.WOOD));
-        this.setDefaultState(this.getStateContainer().getBaseState().with(FACING, Direction.NORTH).with(IS_WHEEL, false));
+        super(properties.strength(1F).sound(SoundType.WOOD).noOcclusion());
+        this.registerDefaultState(this.defaultBlockState().setValue(FACING, Direction.NORTH).setValue(IS_WHEEL, false));
     }
 
     @Override
-    public BlockRenderLayer getRenderLayer() {
-        return BlockRenderLayer.CUTOUT_MIPPED;
+    protected VoxelShape getShape(BlockState state, BlockGetter worldIn, BlockPos pos, CollisionContext context) {
+        return switch (state.getValue(FACING)) {
+            case NORTH -> NORTH_SHAPE;
+            case SOUTH -> SOUTH_SHAPE;
+            case WEST -> WEST_SHAPE;
+            case EAST -> EAST_SHAPE;
+            default -> super.getShape(state, worldIn, pos, context);
+        };
     }
 
     @Override
-    public BlockRenderType getRenderType(BlockState state) {
-        return BlockRenderType.MODEL;
-    }
-
-    @Override
-    public VoxelShape getShape(BlockState state, IBlockReader worldIn, BlockPos pos, ISelectionContext context) {
-        VoxelShape selectedShape = super.getShape(state, worldIn, pos, context);
-        if (state == null || state.get(FACING) == null)
-            return super.getShape(state, worldIn, pos, context);
-
-        double pixelSize = 1D / 16D;
-        Direction facing = state.get(FACING);
-        switch (facing) {
-            case NORTH: {
-                selectedShape = VoxelShapes.create(1 - (pixelSize * 1), 1, 1 - (pixelSize * 3), pixelSize * 1, 0, pixelSize * 2);
-
-                return selectedShape;
-            }
-            case SOUTH: {
-                selectedShape = VoxelShapes.create(1 - (pixelSize * 1), 1, 1 - (pixelSize * 2), pixelSize * 1, 0, pixelSize * 3);
-
-                return selectedShape;
-            }
-            case WEST: {
-                selectedShape = VoxelShapes.create(pixelSize * 2, 0, pixelSize * 1, 1 - (pixelSize * 3), 1, 1 - (pixelSize * 1));
-
-                return selectedShape;
-            }
-            case EAST: {
-                selectedShape = VoxelShapes.create(1 - (pixelSize * 2), 1, 1 - (pixelSize * 1), pixelSize * 3, 0, pixelSize * 1);
-
-                return selectedShape;
-            }
-            default: {
-                return selectedShape;
-            }
-        }
-    }
-
-    @Override
-    public boolean onBlockActivated(BlockState state, World world, BlockPos pos, PlayerEntity player, Hand hand, BlockRayTraceResult hit) {
-        if (!player.isSneaking()) {
-            TileHelm helm = world.getTileEntity(pos) instanceof TileHelm ? (TileHelm) world.getTileEntity(pos) : null;
-            if (helm != null && player instanceof ServerPlayerEntity) {
+    protected InteractionResult useWithoutItem(BlockState state, Level world, BlockPos pos, Player player, BlockHitResult hit) {
+        if (!player.isShiftKeyDown()) {
+            if (world.getBlockEntity(pos) instanceof TileHelm helm && player instanceof ServerPlayer) {
                 DavincisUIHooks.openGui(player, helm);
             }
-            return true;
+            return InteractionResult.SUCCESS;
         }
-        return false;
+        return InteractionResult.PASS;
     }
 
     @Override
-    public void onReplaced(BlockState state, World world, BlockPos pos, BlockState newState, boolean isMoving) {
-        if (state.getBlock() != newState.getBlock()) {
-            super.onReplaced(state, world, pos, newState, isMoving);
-            world.removeTileEntity(pos);
-        }
+    public BlockState getStateForPlacement(BlockPlaceContext context) {
+        return this.defaultBlockState().setValue(FACING, context.getHorizontalDirection().getOpposite());
     }
 
     @Override
-    public boolean eventReceived(BlockState state, World world, BlockPos pos, int id, int param) {
-        super.eventReceived(state, world, pos, id, param);
-        TileEntity tile = world.getTileEntity(pos);
-        return tile != null && tile.receiveClientEvent(id, param);
-    }
-
-    @Override
-    public BlockState getStateForPlacement(BlockItemUseContext context) {
-        if (context.getPlayer() != null && !(context.getPlayer() instanceof FakePlayer)) {
-            // TODO: Achievements are gone.
-            //((EntityPlayer) placer).addStat(DavincisVesselsContent.achievementCreateHelm);
-        }
-
-        return this.getDefaultState().with(FACING, context.getPlacementHorizontalFacing().getOpposite());
-    }
-
-    @Override
-    public void onBlockPlacedBy(World worldIn, BlockPos pos, BlockState state, LivingEntity placer, ItemStack stack) {
-        worldIn.setBlockState(pos, state.with(FACING, placer.getHorizontalFacing().getOpposite()), 2);
-    }
-
-    @Override
-    public void fillStateContainer(StateContainer.Builder<Block, BlockState> builder) {
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         builder.add(FACING, IS_WHEEL);
     }
 
     @Override
-    public boolean hasTileEntity() {
-        return true;
-    }
-
-    @Nullable
-    @Override
-    public TileEntity createNewTileEntity(IBlockReader worldIn) {
-        return new TileHelm();
-    }
-
-    @Nullable
-    @Override
-    public TileEntity createTileEntity(BlockState state, IBlockReader world) {
-        return new TileHelm();
+    public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+        return new TileHelm(pos, state);
     }
 }

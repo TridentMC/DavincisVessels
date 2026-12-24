@@ -4,19 +4,16 @@ import com.tridevmc.davincisvessels.DavincisVesselsMod;
 import com.tridevmc.movingworld.api.IMovingTile;
 import com.tridevmc.movingworld.common.chunk.mobilechunk.MobileChunk;
 import com.tridevmc.movingworld.common.entity.EntityMovingWorld;
-import net.minecraft.entity.Entity;
-import net.minecraft.nbt.CompoundNBT;
-import net.minecraft.network.NetworkManager;
-import net.minecraft.network.play.server.SUpdateTileEntityPacket;
-import net.minecraft.tileentity.TileEntity;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
 
-public class TileGauge extends TileEntity implements IMovingTile {
+public class TileGauge extends BlockEntity implements IMovingTile {
     public EntityMovingWorld parentVessel;
     private BlockPos chunkPos;
 
-    public TileGauge() {
-        super(DavincisVesselsMod.CONTENT.tileTypes.get(TileHelm.class));
+    public TileGauge(BlockPos pos, BlockState state) {
+        super(DavincisVesselsMod.CONTENT.tileGauge, pos, state);
         parentVessel = null;
     }
 
@@ -33,7 +30,7 @@ public class TileGauge extends TileEntity implements IMovingTile {
 
     @Override
     public void setParentMovingWorld(EntityMovingWorld entityMovingWorld) {
-        setParentMovingWorld(entityMovingWorld, new BlockPos(BlockPos.ZERO));
+        setParentMovingWorld(entityMovingWorld, BlockPos.ZERO);
     }
 
     @Override
@@ -49,35 +46,6 @@ public class TileGauge extends TileEntity implements IMovingTile {
     @Override
     public void tick(MobileChunk mobileChunk) {
         // No implementation
-    }
-
-    @Override
-    public SUpdateTileEntityPacket getUpdatePacket() {
-        CompoundNBT compound = new CompoundNBT();
-        write(compound);
-        return new SUpdateTileEntityPacket(pos, 1, compound);
-    }
-
-    @Override
-    public void onDataPacket(NetworkManager net, SUpdateTileEntityPacket packet) {
-        read(packet.getNbtCompound());
-    }
-
-    @Override
-    public void read(CompoundNBT tag) {
-        super.read(tag);
-        if (tag.contains("vehicle") && world != null) {
-            int id = tag.getInt("vehicle");
-            Entity entity = world.getEntityByID(id);
-            if (entity instanceof EntityMovingWorld) {
-                parentVessel = (EntityMovingWorld) entity;
-            }
-        }
-    }
-
-    @Override
-    public CompoundNBT write(CompoundNBT tag) {
-        return super.write(tag);
     }
 
 }

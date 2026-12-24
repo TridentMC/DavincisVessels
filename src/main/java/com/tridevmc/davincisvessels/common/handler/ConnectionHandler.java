@@ -5,106 +5,105 @@ import com.tridevmc.davincisvessels.common.entity.EntitySeat;
 import com.tridevmc.davincisvessels.common.entity.EntityVessel;
 import com.tridevmc.davincisvessels.common.tileentity.TileEntitySecuredBed;
 import com.tridevmc.movingworld.common.util.Vec3dMod;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.nbt.CompoundNBT;
-import net.minecraft.world.World;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.gameevent.PlayerEvent;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
 
 import java.util.HashMap;
+import java.util.Map;
 import java.util.UUID;
 
 public class ConnectionHandler {
 
-    public static HashMap<UUID, TileEntitySecuredBed> playerBedMap = new HashMap<>();
+    public static Map<UUID, TileEntitySecuredBed> playerBedMap = new HashMap<>();
+
+    @SubscribeEvent
+    public void onServerStopped(ServerStoppedEvent event) {
+        playerBedMap.clear();
+    }
 
     @SubscribeEvent
     public void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
-        if (event.isCanceled())
-            return;
-        if (event.getPlayer() != null && event.getPlayer().world != null && !event.getPlayer().world.isRemote) {
+        Player player = event.getEntity();
+        if (!player.level().isClientSide()) {
             handleParachuteLogout(event);
 
-            if (event.getPlayer().getRidingEntity() != null && event.getPlayer().getRidingEntity() instanceof EntityVessel
-                    && !event.getPlayer().world.getServer().isSinglePlayer()) {
-                ((EntityVessel) event.getPlayer().getRidingEntity()).disassemble(true);
+            if (player.getVehicle() instanceof EntityVessel vessel && !player.level().getServer().isSingleplayer()) {
+                vessel.disassemble(true);
             }
         }
     }
 
     @SubscribeEvent
     public void onPlayerLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {
-        if (event.isCanceled())
-            return;
-        if (event.getPlayer() != null && event.getPlayer().world != null && !event.getPlayer().world.isRemote) {
+        if (!event.getEntity().level().isClientSide()) {
             handleParachuteLogin(event);
             handleBedLogin(event);
         }
     }
 
     private void handleBedLogin(PlayerEvent.PlayerLoggedInEvent event) {
-        if (playerBedMap.containsKey(event.getPlayer().getGameProfile().getId())) {
-            TileEntitySecuredBed bed = playerBedMap.get(event.getPlayer().getGameProfile().getId());
-            bed.setPlayer(event.getPlayer());
-            bed.moveBed(bed.getPos());
+        TileEntitySecuredBed bed = playerBedMap.get(event.getEntity().getUUID());
+        if (bed != null) {
+            bed.moveBed(bed.getBlockPos());
         }
     }
 
     private void handleParachuteLogin(PlayerEvent.PlayerLoggedInEvent event) {
-        PlayerEntity player = event.getPlayer();
-        World worldObj = player.world;
-        if (player.getEntityData().getBoolean("reqParachute")) {
-            CompoundNBT nbt = player.getEntityData().getCompound("parachuteInfo");
+        Player player = event.getEntity();
+        Level worldObj = player.level();
+        if (player.getPersistentData().getBooleanOr("reqParachute", false)) {
+            CompoundTag nbt = player.getPersistentData().getCompoundOrEmpty("parachuteInfo");
 
-            double vecX = nbt.getDouble("vecX");
-            double vecY = nbt.getDouble("vecY");
-            double vecZ = nbt.getDouble("vecZ");
-            double vesselX = nbt.getDouble("vesselX");
-            double vesselY = nbt.getDouble("vesselY");
-            double vesselZ = nbt.getDouble("vesselZ");
-            double motionX = nbt.getDouble("motionX");
-            double motionY = nbt.getDouble("motionY");
-            double motionZ = nbt.getDouble("motionZ");
-            Vec3dMod vec = new Vec3dMod(vecX, vecY, vecZ);
-            Vec3dMod vesselVec = new Vec3dMod(vesselX, vesselY, vesselZ);
-            Vec3dMod motionVec = new Vec3dMod(motionX, motionY, motionZ);
+            Vec3dMod vec = readVec(nbt, "vec");
+            Vec3dMod vesselVec = readVec(nbt, "vessel");
+            Vec3dMod motionVec = readVec(nbt, "motion");
 
             EntityParachute parachute = new EntityParachute(worldObj, player, vec, vesselVec, motionVec);
-            worldObj.addEntity(parachute);
+            if (worldObj.addFreshEntity(parachute)) {
+                player.startRiding(parachute);
+            }
 
-            player.getEntityData().remove("parachuteInfo");
-            player.getEntityData().putBoolean("reqParachute", false);
+            player.getPersistentData().remove("parachuteInfo");
+            player.getPersistentData().putBoolean("reqParachute", false);
         }
     }
 
     private void handleParachuteLogout(PlayerEvent.PlayerLoggedOutEvent event) {
-        if (event.getPlayer().getRidingEntity() != null && event.getPlayer().getRidingEntity() instanceof EntitySeat) {
-            PlayerEntity player = event.getPlayer();
-            EntitySeat seat = (EntitySeat) player.getRidingEntity();
+        Player player = event.getEntity();
+        if (player.getVehicle() instanceof EntitySeat seat) {
             EntityVessel vessel = seat.getVessel();
 
             player.stopRiding();
             if (vessel != null && seat.getChunkPos() != null) {
-                CompoundNBT nbt = new CompoundNBT();
+                CompoundTag nbt = new CompoundTag();
 
                 Vec3dMod vec = new Vec3dMod(seat.getChunkPos().getX() - vessel.getMobileChunk().getCenterX(),
                         seat.getChunkPos().getY() - vessel.getMobileChunk().minY(),
                         seat.getChunkPos().getZ() - vessel.getMobileChunk().getCenterZ());
-                vec = vec.rotateAroundY((float) Math.toRadians(vessel.rotationYaw));
+                vec = vec.rotateAroundY((float) Math.toRadians(vessel.getYRot()));
 
-                nbt.putDouble("vecX", vec.x);
-                nbt.putDouble("vecY", vec.y);
-                nbt.putDouble("vecZ", vec.z);
-                nbt.putDouble("vesselX", vessel.posX);
-                nbt.putDouble("vesselY", vessel.posY);
-                nbt.putDouble("vesselZ", vessel.posZ);
-                nbt.putDouble("motionX", vessel.getMotion().x);
-                nbt.putDouble("motionY", vessel.getMotion().y);
-                nbt.putDouble("motionZ", vessel.getMotion().z);
-                player.getEntityData().put("parachuteInfo", nbt);
-                player.getEntityData().putBoolean("reqParachute", true);
+                writeVec(nbt, "vec", vec);
+                writeVec(nbt, "vessel", vessel.position());
+                writeVec(nbt, "motion", vessel.getDeltaMovement());
+                player.getPersistentData().put("parachuteInfo", nbt);
+                player.getPersistentData().putBoolean("reqParachute", true);
             }
         }
+    }
+
+    private static Vec3dMod readVec(CompoundTag nbt, String name) {
+        return new Vec3dMod(nbt.getDoubleOr(name + "X", 0), nbt.getDoubleOr(name + "Y", 0), nbt.getDoubleOr(name + "Z", 0));
+    }
+
+    private static void writeVec(CompoundTag nbt, String name, Vec3 vec) {
+        nbt.putDouble(name + "X", vec.x);
+        nbt.putDouble(name + "Y", vec.y);
+        nbt.putDouble(name + "Z", vec.z);
     }
 
 }

@@ -1,0 +1,15 @@
+{
+  "type": "crafting_shaped",
+  "pattern": [
+    " # ",
+    "# #",
+    "XXX"
+  ],
+  "key": {
+    "X": "#minecraft:planks",
+    "#": "minecraft:leather"
+  },
+  "result": {
+    "id": "davincisvessels:crate_wood"
+  }
+}

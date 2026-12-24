@@ -2,21 +2,23 @@ package com.tridevmc.davincisvessels.common.tileentity;
 
 import com.tridevmc.davincisvessels.common.LanguageEntries;
 import com.tridevmc.davincisvessels.common.util.NBTTagUtils;
-import net.minecraft.client.resources.I18n;
-import net.minecraft.nbt.CompoundNBT;
-import net.minecraft.nbt.ListNBT;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.dimension.DimensionType;
-import net.minecraftforge.common.util.INBTSerializable;
-import net.minecraftforge.fml.LogicalSide;
-import net.minecraftforge.fml.common.thread.EffectiveSide;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.level.Level;
 
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
-public class AnchorInstance implements INBTSerializable<CompoundNBT> {
+public class AnchorInstance {
     /**
      * A unique identifier for this anchor, essentially a verification check for dimensions.
      */
@@ -35,6 +37,20 @@ public class AnchorInstance implements INBTSerializable<CompoundNBT> {
         this.type = InstanceType.LAND;
         this.relatedAnchors = new HashMap<>();
         changed = false;
+    }
+
+    public static boolean isOnItem(ItemStack stack) {
+        return stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag().contains("INSTANCE");
+    }
+
+    public static AnchorInstance fromItem(ItemStack stack) {
+        AnchorInstance instance = new AnchorInstance();
+        instance.deserializeNBT(stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag().getCompoundOrEmpty("INSTANCE"));
+        return instance;
+    }
+
+    public void writeToItem(ItemStack stack) {
+        CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> tag.put("INSTANCE", this.serializeNBT()));
     }
 
     public boolean hasChanged() {
@@ -83,6 +99,11 @@ public class AnchorInstance implements INBTSerializable<CompoundNBT> {
                 Objects.equals(getRelatedAnchors(), that.getRelatedAnchors());
     }
 
+    @Override
+    public int hashCode() {
+        return Objects.hash(identifier, type, relatedAnchors);
+    }
+
     public void addRelation(UUID identifier, BlockLocation location) {
         relatedAnchors.put(identifier, location);
         changed = true;
@@ -110,21 +131,20 @@ public class AnchorInstance implements INBTSerializable<CompoundNBT> {
 
     }
 
-    @Override
-    public CompoundNBT serializeNBT() {
-        CompoundNBT tag = new CompoundNBT();
+    public CompoundTag serializeNBT() {
+        CompoundTag tag = new CompoundTag();
 
         tag.putBoolean("INSTANCE", true);
         tag.putBoolean("type", type == InstanceType.VESSEL);
-        tag.putUniqueId("identifier", identifier);
+        tag.store("identifier", UUIDUtil.CODEC, identifier);
 
         if (!relatedAnchors.isEmpty()) {
-            ListNBT relatedAnchorsTagList = tag.getList("relatedAnchorsTagList", 10);
+            ListTag relatedAnchorsTagList = new ListTag();
 
-            for (HashMap.Entry<UUID, BlockLocation> e : relatedAnchors.entrySet()) {
-                CompoundNBT entry = new CompoundNBT();
-                entry.putUniqueId("identifier", e.getKey());
-                entry.putInt("dim", e.getValue().getDim().getId());
+            for (Map.Entry<UUID, BlockLocation> e : relatedAnchors.entrySet()) {
+                CompoundTag entry = new CompoundTag();
+                entry.store("identifier", UUIDUtil.CODEC, e.getKey());
+                entry.store("dim", Level.RESOURCE_KEY_CODEC, e.getValue().getDim());
                 NBTTagUtils.writeVec3iToNBT(entry, "related", e.getValue().getPos());
                 relatedAnchorsTagList.add(entry);
             }
@@ -135,26 +155,18 @@ public class AnchorInstance implements INBTSerializable<CompoundNBT> {
         return tag;
     }
 
-    @Override
-    public void deserializeNBT(CompoundNBT tag) {
+    public void deserializeNBT(CompoundTag tag) {
         if (!tag.contains("INSTANCE"))
-            throw new IllegalArgumentException("NBT provided for deserialization is not valid for an anchor point! " + tag.toString());
+            throw new IllegalArgumentException("NBT provided for deserialization is not valid for an anchor point! " + tag);
 
-        this.type = tag.getBoolean("type") ? InstanceType.VESSEL : InstanceType.LAND;
-        this.identifier = tag.getUniqueId("identifier");
+        this.type = tag.getBooleanOr("type", false) ? InstanceType.VESSEL : InstanceType.LAND;
+        this.identifier = tag.read("identifier", UUIDUtil.CODEC).orElseGet(UUID::randomUUID);
 
-        if (tag.contains("relatedAnchorsTagList")) {
-            ListNBT relatedAnchorsTagList = tag.getList("relatedAnchorsTagList", 10);
-            int size = relatedAnchorsTagList.size();
-
-            for (int entry = 0; entry < size; entry++) {
-                CompoundNBT entryCompound = relatedAnchorsTagList.getCompound(entry);
-                int entryDimID = entryCompound.getInt("dim");
-                BlockPos entryPos = new BlockPos(NBTTagUtils.readVec3iFromNBT(entryCompound, "related"));
-                UUID entryIdentifier = entryCompound.getUniqueId("identifier");
-
-                relatedAnchors.put(entryIdentifier, new BlockLocation(entryPos, DimensionType.getById(entryDimID)));
-            }
+        for (CompoundTag entryCompound : tag.getListOrEmpty("relatedAnchorsTagList").compoundStream().toList()) {
+            BlockPos entryPos = NBTTagUtils.readVec3iFromNBT(entryCompound, "related");
+            entryCompound.read("identifier", UUIDUtil.CODEC).ifPresent(entryIdentifier ->
+                    entryCompound.read("dim", Level.RESOURCE_KEY_CODEC).ifPresent(entryDim ->
+                            relatedAnchors.put(entryIdentifier, new BlockLocation(entryPos, entryDim))));
         }
     }
 
@@ -162,24 +174,12 @@ public class AnchorInstance implements INBTSerializable<CompoundNBT> {
     public enum InstanceType {
         VESSEL, LAND;
 
-        @Override
-        public String toString() {
-            if (EffectiveSide.get() == LogicalSide.CLIENT)
-                return this == VESSEL ? I18n.format(LanguageEntries.GUI_ANCHOR_MODE_VESSEL) : I18n.format(LanguageEntries.GUI_ANCHOR_MODE_WORLD);
-            else return super.toString();
+        public MutableComponent getDisplayName() {
+            return Component.translatable(this == VESSEL ? LanguageEntries.GUI_ANCHOR_MODE_VESSEL : LanguageEntries.GUI_ANCHOR_MODE_WORLD);
         }
 
         public InstanceType opposite() {
-            switch (this) {
-                case LAND: {
-                    return VESSEL;
-                }
-                case VESSEL: {
-                    return LAND;
-                }
-            }
-
-            return this;
+            return this == LAND ? VESSEL : LAND;
         }
     }
 }

@@ -3,9 +3,9 @@ package com.tridevmc.davincisvessels.common;
 import com.tridevmc.compound.config.ConfigType;
 import com.tridevmc.compound.config.ConfigValue;
 import com.tridevmc.davincisvessels.common.control.EnumVesselControlType;
-import net.minecraftforge.fml.config.ModConfig;
+import net.neoforged.fml.config.ModConfig;
 
-@ConfigType(ModConfig.Type.SERVER)
+@ConfigType(ModConfig.Type.SYNCED)
 public class DavincisVesselsConfig {
 
     //Settings
@@ -13,8 +13,6 @@ public class DavincisVesselsConfig {
     public boolean enableAirVessels = true;
     @ConfigValue(comment = "Enable or disable submersibles.")
     public boolean enableSubmersibles = true;
-    @ConfigValue(comment = "The amount of ticks between a server->client sync on the vessel entity. Higher numbers reduce network traffic, lower numbers reduce rubber-banding.")
-    public int vesselEntitySyncRate = 5;
     //Mobile Chunk
     @ConfigValue(comment = "The maximum amount of blocks that can make up a vessel.")
     public int maxVesselChunkBlocks = 2048;

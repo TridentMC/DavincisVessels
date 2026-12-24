@@ -15,16 +15,20 @@ import com.tridevmc.movingworld.common.entity.MovingWorldCapabilities;
 import com.tridevmc.movingworld.common.util.FloodFiller;
 import com.tridevmc.movingworld.common.util.LocatedBlockList;
 import com.tridevmc.movingworld.common.util.MaterialDensity;
-import net.minecraft.block.AirBlock;
-import net.minecraft.block.Block;
-import net.minecraft.block.BlockState;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.tileentity.TileEntity;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.block.AirBlock;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
 import org.apache.commons.lang3.tuple.ImmutablePair;
 
-import java.util.*;
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 public class VesselCapabilities extends MovingWorldCapabilities {
 
@@ -72,7 +76,7 @@ public class VesselCapabilities extends MovingWorldCapabilities {
     }
 
     public float getEnginePower() {
-        return vessel.getDataManager().get(EntityVessel.ENGINE_POWER);
+        return vessel.getEntityData().get(EntityVessel.ENGINE_POWER);
     }
 
     public ImmutablePair<LocatedBlock, LocatedBlock> findClosestValidAnchor(int radius) {
@@ -89,28 +93,27 @@ public class VesselCapabilities extends MovingWorldCapabilities {
 
                 Iterator<Map.Entry<UUID, BlockLocation>> relationIterator = anchor.getRelatedAnchors().entrySet().iterator();
                 while (relationIterator.hasNext()) {
-                    Map.Entry<UUID, BlockLocation> relation = relationIterator.next();
-                    if (relation.getValue().getDim() == vessel.world.getDimension().getType()) {
-                        TileEntity relatedTile = vessel.world.getTileEntity(relation.getValue().getPos());
-                        if (relatedTile instanceof TileAnchorPoint) {
-                            TileAnchorPoint relatedAnchor = (TileAnchorPoint) relatedTile;
-                            if (relatedAnchor.getInstance().getRelatedAnchors().containsKey(anchor.getIdentifier())
-                                    && relatedAnchor.getInstance().getType().equals(AnchorInstance.InstanceType.LAND)) {
-                                int xDist = (int) Math.abs(Math.round(vessel.posX) - relatedAnchor.getPos().getX());
-                                int yDist = (int) Math.abs(Math.round(vessel.posY) - relatedAnchor.getPos().getY());
-                                int zDist = (int) Math.abs(Math.round(vessel.posZ) - relatedAnchor.getPos().getZ());
-                                if (!(xDist > radius || yDist > radius || zDist > radius)) {
-                                    int collectiveDist = xDist + yDist + zDist;
-                                    if (collectiveDist < smallestOverallDistance) {
-                                        smallestOverallDistance = collectiveDist;
-                                        closest = new LocatedBlock(vessel.getEntityWorld().getBlockState(relatedTile.getPos()), relatedTile, relatedTile.getPos());
-                                        vesselAnchor = anchorLB;
-                                    }
+                    BlockLocation relation = relationIterator.next().getValue();
+                    if (relation.getDim() != vessel.level().dimension() || !vessel.level().isLoaded(relation.getPos())) {
+                        continue;
+                    }
+                    if (vessel.level().getBlockEntity(relation.getPos()) instanceof TileAnchorPoint relatedAnchor) {
+                        if (relatedAnchor.getInstance().getRelatedAnchors().containsKey(anchor.getIdentifier())
+                                && relatedAnchor.getInstance().getType().equals(AnchorInstance.InstanceType.LAND)) {
+                            int xDist = (int) Math.abs(Math.round(vessel.getX()) - relatedAnchor.getBlockPos().getX());
+                            int yDist = (int) Math.abs(Math.round(vessel.getY()) - relatedAnchor.getBlockPos().getY());
+                            int zDist = (int) Math.abs(Math.round(vessel.getZ()) - relatedAnchor.getBlockPos().getZ());
+                            if (!(xDist > radius || yDist > radius || zDist > radius)) {
+                                int collectiveDist = xDist + yDist + zDist;
+                                if (collectiveDist < smallestOverallDistance) {
+                                    smallestOverallDistance = collectiveDist;
+                                    closest = new LocatedBlock(relatedAnchor.getBlockState(), relatedAnchor, relatedAnchor.getBlockPos());
+                                    vesselAnchor = anchorLB;
                                 }
-                                continue;
                             }
-                            relatedAnchor.getInstance().setChanged(true);
+                            continue;
                         }
+                        relatedAnchor.getInstance().setChanged(true);
                     }
                     relationIterator.remove();
                 }
@@ -126,8 +129,8 @@ public class VesselCapabilities extends MovingWorldCapabilities {
                 ePower += te.getPowerIncrement(this);
             }
         }
-        if (!vessel.world.isRemote)
-            vessel.getDataManager().set(EntityVessel.ENGINE_POWER, ePower);
+        if (!vessel.level().isClientSide())
+            vessel.getEntityData().set(EntityVessel.ENGINE_POWER, ePower);
     }
 
     @Override
@@ -166,11 +169,11 @@ public class VesselCapabilities extends MovingWorldCapabilities {
     }
 
     public void addSeat(EntitySeat entity) {
-        if (entity instanceof EntitySeat) seats.add(entity);
+        if (entity != null) seats.add(entity);
     }
 
     public boolean canMove() {
-        return vessel.getDataManager().get(EntityVessel.CAN_MOVE);
+        return vessel.getEntityData().get(EntityVessel.CAN_MOVE);
     }
 
     public List<ITileEngineModifier> getEngines() {
@@ -186,29 +189,27 @@ public class VesselCapabilities extends MovingWorldCapabilities {
     }
 
     public EntitySeat getAvailableSeat() {
-        if (seats.stream().anyMatch(seat -> seat.getControllingPassenger() == null))
-            return seats.stream().filter(seat -> seat.getControllingPassenger() == null).findFirst().get();
-        return null;
+        return seats.stream().filter(seat -> !seat.isVehicle()).findFirst().orElse(null);
     }
 
     @Override
     public boolean mountEntity(Entity player) {
-        if (player.isSneaking()) {
+        if (player.isShiftKeyDown()) {
             return false;
-        } else if (vessel.isBeingRidden()) {
-            if (player instanceof PlayerEntity) {
-                tryMountSeat((PlayerEntity) player);
+        } else if (vessel.isVehicle()) {
+            if (player instanceof Player) {
+                tryMountSeat((Player) player);
             }
             return true;
         } else {
-            if (!vessel.world.isRemote) {
+            if (!vessel.level().isClientSide()) {
                 player.startRiding(vessel);
             }
             return true;
         }
     }
 
-    private void tryMountSeat(PlayerEntity player) {
+    private void tryMountSeat(Player player) {
         EntitySeat seat = getAvailableSeat();
         if (seat != null) {
             player.startRiding(seat);
@@ -217,7 +218,7 @@ public class VesselCapabilities extends MovingWorldCapabilities {
 
     public void spawnSeatEntities() {
         if (seats != null)
-            seats.forEach(seat -> vessel.world.addEntity(seat));
+            seats.stream().filter(seat -> !seat.isAddedToLevel()).forEach(seat -> vessel.level().addFreshEntity(seat));
     }
 
     @Override
@@ -226,15 +227,11 @@ public class VesselCapabilities extends MovingWorldCapabilities {
 
         blockCount++;
         nonAirBlockCount++;
-        TileEntity tile = null;
+        BlockEntity tile = null;
         if (vessel != null && vessel.getMobileChunk() != null)
-            tile = vessel.getMobileChunk().getTileEntity(pos);
+            tile = vessel.getMobileChunk().getBlockEntity(pos);
 
         Block block = state.getBlock();
-        if (block == null) {
-            nonAirBlockCount--;
-            return;
-        }
 
         if (block instanceof AirBlock)
             nonAirBlockCount--;
@@ -251,45 +248,24 @@ public class VesselCapabilities extends MovingWorldCapabilities {
         } else if (block == DavincisVesselsMod.CONTENT.blockFloater) {
             floaters++;
         } else if (block == DavincisVesselsMod.CONTENT.blockAnchorPoint) {
-            TileEntity te = vessel.getMobileChunk().getTileEntity(pos);
-            if (te instanceof TileAnchorPoint && ((TileAnchorPoint) te).getInstance() != null
-                    && ((TileAnchorPoint) te).getInstance().getType().equals(AnchorInstance.InstanceType.VESSEL)) {
+            if (tile instanceof TileAnchorPoint && ((TileAnchorPoint) tile).getInstance() != null
+                    && ((TileAnchorPoint) tile).getInstance().getType().equals(AnchorInstance.InstanceType.VESSEL)) {
                 if (anchorPoints == null) {
                     anchorPoints = new ArrayList<>();
                 }
-                anchorPoints.add(new LocatedBlock(state, te, pos));
+                anchorPoints.add(new LocatedBlock(state, tile, pos));
             }
         } else if (block == DavincisVesselsMod.CONTENT.blockEngine) {
-            TileEntity te = vessel.getMobileChunk().getTileEntity(pos);
-            if (te instanceof ITileEngineModifier) {
+            if (tile instanceof ITileEngineModifier) {
                 if (engines == null) {
                     engines = new ArrayList<>(4);
                 }
-                engines.add((ITileEngineModifier) te);
+                engines.add((ITileEngineModifier) tile);
             }
-        } else if (block == DavincisVesselsMod.CONTENT.blockSeat || DavincisVesselsMod.BLOCK_CONFIG.isSeat(block)) {
-            int x1 = vessel.riderDestination.getX(), y1 = vessel.riderDestination.getY(), z1 = vessel.riderDestination.getZ();
-            switch (vessel.frontDirection) {
-                case SOUTH: {
-                    z1 -= 1;
-                    break;
-                }
-                case WEST: {
-                    x1 += 1;
-                    break;
-                }
-                case NORTH: {
-                    z1 += 1;
-                    break;
-                }
-                case EAST: {
-                    x1 -= 1;
-                    break;
-                }
-            }
-
-            if (pos.getX() != x1 || pos.getY() != y1 || pos.getZ() != z1) {
-                EntitySeat seat = new EntitySeat(vessel.world);
+        } else if (DavincisVesselsMod.BLOCK_CONFIG.isSeat(block)) {
+            if (!vessel.level().isClientSide() && !pos.equals(vessel.getPilotSeat())
+                    && seats.stream().noneMatch(seat -> seat.getChunkPos().equals(pos))) {
+                EntitySeat seat = new EntitySeat(vessel.level());
                 seat.setupVessel(vessel, pos);
                 addSeat(seat);
             }
@@ -310,24 +286,20 @@ public class VesselCapabilities extends MovingWorldCapabilities {
     public void clearBlockCount() {
         speedMultiplier = rotationMultiplier = liftMultiplier = 1F;
         brakeMult = 0.9F;
+        balloonCount = 0;
         floaters = 0;
         blockCount = 0;
+        nonAirBlockCount = 0;
         mass = 0F;
-        if (engines != null) {
-            engines.clear();
-            engines = null;
-        }
+        anchorPoints = null;
+        engines = null;
     }
 
     @Override
     public void clear() {
         if (seats != null) {
-            seats.forEach(Entity::remove);
+            seats.forEach(Entity::discard);
             seats.clear();
-        }
-        if (engines != null) {
-            engines.clear();
-            engines = null;
         }
         submerseFound = false;
         canSubmerge = false;

@@ -5,37 +5,41 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.tridevmc.davincisvessels.common.entity.EntityVessel;
 import com.tridevmc.davincisvessels.common.entity.VesselCapabilities;
-import net.minecraft.command.CommandSource;
-import net.minecraft.command.Commands;
-import net.minecraft.entity.player.ServerPlayerEntity;
-import net.minecraft.util.text.StringTextComponent;
-import net.minecraft.util.text.TextFormatting;
+import net.minecraft.ChatFormatting;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
 
 import java.util.Locale;
 
 public class CommandVesselInfo {
 
-    public static void register(CommandDispatcher<CommandSource> dispatcher) {
+    public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("dvinfo").executes(CommandVesselInfo::execute));
     }
 
-    private static int execute(CommandContext<CommandSource> d) throws CommandSyntaxException {
-        ServerPlayerEntity player = d.getSource().asPlayer();
+    private static int execute(CommandContext<CommandSourceStack> d) throws CommandSyntaxException {
+        ServerPlayer player = d.getSource().getPlayerOrException();
 
-        if (player.getRidingEntity() instanceof EntityVessel) {
-            EntityVessel vessel = (EntityVessel) player.getRidingEntity();
-            float f = 100F * ((VesselCapabilities) vessel.getMovingWorldCapabilities()).getBalloonCount() / vessel.getMovingWorldCapabilities().getBlockCount();
-            d.getSource().sendFeedback(new StringTextComponent(TextFormatting.GREEN.toString() + TextFormatting.BOLD.toString() + "Vessel information"), true);
-            d.getSource().sendFeedback(new StringTextComponent(String.format(Locale.ENGLISH, "Airvessel: %b", vessel.getMovingWorldCapabilities().canFly())), true);
-            d.getSource().sendFeedback(new StringTextComponent(String.format(Locale.ENGLISH, "Position: %.2f, %.2f, %.2f", vessel.posX, vessel.posY, vessel.posZ)), true);
-            d.getSource().sendFeedback(new StringTextComponent(String.format(Locale.ENGLISH, "Speed: %.2f km/h", vessel.getHorizontalVelocity() * 20 * 3.6F)), true);
-            d.getSource().sendFeedback(new StringTextComponent(String.format(Locale.ENGLISH, "Block count: %d", vessel.getMovingWorldCapabilities().getBlockCount())), true);
-            d.getSource().sendFeedback(new StringTextComponent(String.format(Locale.ENGLISH, "Balloon count: %d", ((VesselCapabilities) vessel.getMovingWorldCapabilities()).getBalloonCount())), true);
-            d.getSource().sendFeedback(new StringTextComponent(String.format(Locale.ENGLISH, "Balloon percentage: %.0f%%", f)), true);
+        if (player.getVehicle() instanceof EntityVessel vessel) {
+            VesselCapabilities capabilities = (VesselCapabilities) vessel.getMovingWorldCapabilities();
+            float f = 100F * capabilities.getBalloonCount() / capabilities.getBlockCount();
+            d.getSource().sendSuccess(() -> Component.literal("Vessel information").withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD), true);
+            send(d, "Airvessel: %b", capabilities.canFly());
+            send(d, "Position: %.2f, %.2f, %.2f", vessel.getX(), vessel.getY(), vessel.getZ());
+            send(d, "Speed: %.2f km/h", vessel.getHorizontalVelocity() * 20 * 3.6F);
+            send(d, "Block count: %d", capabilities.getBlockCount());
+            send(d, "Balloon count: %d", capabilities.getBalloonCount());
+            send(d, "Balloon percentage: %.0f%%", f);
             return 1;
         } else {
-            d.getSource().sendErrorMessage(new StringTextComponent("Not steering a vessel, no information to gather."));
+            d.getSource().sendFailure(Component.literal("Not steering a vessel, no information to gather."));
             return -1;
         }
+    }
+
+    private static void send(CommandContext<CommandSourceStack> d, String format, Object... args) {
+        d.getSource().sendSuccess(() -> Component.literal(String.format(Locale.ENGLISH, format, args)), true);
     }
 }

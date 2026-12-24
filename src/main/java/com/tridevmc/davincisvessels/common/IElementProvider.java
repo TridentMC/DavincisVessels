@@ -1,21 +1,13 @@
 package com.tridevmc.davincisvessels.common;
 
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.inventory.container.Container;
-import net.minecraft.inventory.container.INamedContainerProvider;
-import net.minecraft.util.text.ITextComponent;
-import net.minecraft.util.text.StringTextComponent;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.MenuProvider;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 
-public interface IElementProvider<T extends Container> extends INamedContainerProvider {
-
-    @OnlyIn(Dist.CLIENT)
-    Screen createScreen(T container, PlayerEntity player);
+public interface IElementProvider<T extends AbstractContainerMenu> extends MenuProvider {
 
     @Override
-    default ITextComponent getDisplayName() {
-        return new StringTextComponent("");
+    default Component getDisplayName() {
+        return Component.literal("");
     }
 }

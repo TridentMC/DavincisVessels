@@ -1,0 +1,10 @@
+{
+  "type": "crafting_shapeless",
+  "ingredients": [
+    "#minecraft:wool",
+    "#minecraft:logs"
+  ],
+  "result": {
+    "id": "davincisvessels:floater"
+  }
+}

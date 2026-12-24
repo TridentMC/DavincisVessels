@@ -1,128 +1,75 @@
 package com.tridevmc.davincisvessels.common.tileentity;
 
-import com.google.common.collect.Lists;
 import com.tridevmc.davincisvessels.DavincisVesselsMod;
 import com.tridevmc.davincisvessels.client.gui.ContainerAnchorPoint;
-import com.tridevmc.davincisvessels.client.gui.GuiAnchorPoint;
 import com.tridevmc.davincisvessels.common.IElementProvider;
 import com.tridevmc.movingworld.api.IMovingTile;
 import com.tridevmc.movingworld.common.chunk.mobilechunk.MobileChunk;
 import com.tridevmc.movingworld.common.entity.EntityMovingWorld;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.client.renderer.texture.ITickable;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.inventory.IInventory;
-import net.minecraft.inventory.ItemStackHelper;
-import net.minecraft.item.Item;
-import net.minecraft.item.ItemStack;
-import net.minecraft.nbt.CompoundNBT;
-import net.minecraft.network.NetworkManager;
-import net.minecraft.network.play.server.SUpdateTileEntityPacket;
-import net.minecraft.tileentity.TileEntity;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.ServerWorld;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
-import net.minecraftforge.fml.loading.FMLEnvironment;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.world.Container;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 
-import javax.annotation.Nullable;
-import java.util.Objects;
-
-public class TileAnchorPoint extends TileEntity implements IMovingTile, IInventory, ITickable, IElementProvider<ContainerAnchorPoint> {
+public class TileAnchorPoint extends BlockEntity implements IMovingTile, Container, IElementProvider<ContainerAnchorPoint> {
 
     public ItemStack content;
     public BlockPos chunkPos;
     private AnchorInstance instance;
     private EntityMovingWorld activeVessel;
 
-    public TileAnchorPoint() {
-        super(DavincisVesselsMod.CONTENT.tileTypes.get(TileAnchorPoint.class));
+    public TileAnchorPoint(BlockPos pos, BlockState state) {
+        super(DavincisVesselsMod.CONTENT.tileAnchorPoint, pos, state);
         activeVessel = null;
         instance = new AnchorInstance();
         content = ItemStack.EMPTY;
     }
 
     public static boolean isItemAnchor(ItemStack itemstack) {
-        return itemstack != ItemStack.EMPTY && Objects.equals(itemstack.getItem(), Item.getItemFromBlock(DavincisVesselsMod.CONTENT.blockAnchorPoint));
-    }
-
-    @Nullable
-    @Override
-    public SUpdateTileEntityPacket getUpdatePacket() {
-        return new SUpdateTileEntityPacket(this.pos, 0, this.getUpdateTag());
+        return itemstack.is(DavincisVesselsMod.CONTENT.blockAnchorPoint.asItem());
     }
 
     @Override
-    public CompoundNBT getUpdateTag() {
-        return this.write(new CompoundNBT());
+    public ClientboundBlockEntityDataPacket getUpdatePacket() {
+        return ClientboundBlockEntityDataPacket.create(this);
     }
 
     @Override
-    public void onDataPacket(NetworkManager net, SUpdateTileEntityPacket packet) {
-        read(packet.getNbtCompound());
-        world.markForRerender(pos);
-
-        if (FMLEnvironment.dist.isClient()) {
-            if (Minecraft.getInstance().currentScreen instanceof GuiAnchorPoint) {
-                GuiAnchorPoint activeGUI = (GuiAnchorPoint) Minecraft.getInstance().currentScreen;
-                if (Objects.equals(activeGUI.anchorPoint.pos, this.pos)) {
-                    activeGUI.init();
-                }
-            }
-        }
+    public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
+        return this.saveCustomOnly(registries);
     }
 
     @Override
-    public void read(CompoundNBT tag) {
-        super.read(tag);
-        if (world != null && tag.contains("vehicle") && world != null) {
-            int id = tag.getInt("vehicle");
-            Entity entity = world.getEntityByID(id);
-            if (entity instanceof EntityMovingWorld) {
-                activeVessel = (EntityMovingWorld) entity;
-            }
-        }
-
-        CompoundNBT instanceCompound = tag.getCompound("INSTANCE");
-        if (instanceCompound.getBoolean("INSTANCE")) {
+    protected void loadAdditional(ValueInput tag) {
+        super.loadAdditional(tag);
+        tag.read("INSTANCE", CompoundTag.CODEC).ifPresent(instanceCompound -> {
             instance = new AnchorInstance();
             instance.deserializeNBT(instanceCompound);
-        }
-
-        if (tag.contains("item")) {
-            content = ItemStack.read(tag.getCompound("item"));
-        } else {
-            content = ItemStack.EMPTY;
-        }
+        });
+        content = tag.read("item", ItemStack.CODEC).orElse(ItemStack.EMPTY);
     }
 
     @Override
-    public CompoundNBT write(CompoundNBT tag) {
-        tag = super.write(tag);
-        if (activeVessel != null && !activeVessel.isAlive()) {
-            tag.putInt("vehicle", activeVessel.getEntityId());
+    protected void saveAdditional(ValueOutput tag) {
+        super.saveAdditional(tag);
+        tag.store("INSTANCE", CompoundTag.CODEC, instance.serializeNBT());
+        if (!content.isEmpty()) {
+            tag.store("item", ItemStack.CODEC, content);
         }
-
-        if (instance != null) {
-            CompoundNBT instanceCompound = instance.serializeNBT();
-            tag.put("INSTANCE", instanceCompound);
-        }
-
-        if (content == ItemStack.EMPTY) {
-            tag.remove("item");
-        } else {
-            content.write(tag.getCompound("item"));
-        }
-
-        return tag;
     }
 
     @Override
     public void setParentMovingWorld(EntityMovingWorld movingWorld, BlockPos chunkPos) {
-        chunkPos = pos;
+        this.chunkPos = chunkPos;
         activeVessel = movingWorld;
     }
 
@@ -133,7 +80,7 @@ public class TileAnchorPoint extends TileEntity implements IMovingTile, IInvento
 
     @Override
     public void setParentMovingWorld(EntityMovingWorld entityMovingWorld) {
-        setParentMovingWorld(entityMovingWorld, new BlockPos(BlockPos.ZERO));
+        setParentMovingWorld(entityMovingWorld, BlockPos.ZERO);
     }
 
     public AnchorInstance getInstance() {
@@ -161,11 +108,11 @@ public class TileAnchorPoint extends TileEntity implements IMovingTile, IInvento
 
     @Override
     public String toString() {
-        return String.format("TileAnchorPoint at {X: %s Y: %s Z: %s} with state {%s} and INSTANCE {%s}", pos.getX(), pos.getY(), pos.getZ(), world.getBlockState(pos), instance.toString());
+        return String.format("TileAnchorPoint at %s with state {%s} and INSTANCE {%s}", worldPosition, getBlockState(), instance);
     }
 
     @Override
-    public int getSizeInventory() {
+    public int getContainerSize() {
         return 1;
     }
 
@@ -174,97 +121,65 @@ public class TileAnchorPoint extends TileEntity implements IMovingTile, IInvento
         return content.isEmpty();
     }
 
-    @Nullable
     @Override
-    public ItemStack getStackInSlot(int index) {
-        if (index != 0) {
-            throw new IndexOutOfBoundsException();
-        } else return content;
+    public ItemStack getItem(int index) {
+        return content;
     }
 
-    @Nullable
     @Override
-    public ItemStack decrStackSize(int index, int count) {
-        ItemStack splitResult = ItemStackHelper.getAndSplit(Lists.newArrayList(content), index, count);
-        content = splitResult;
+    public ItemStack removeItem(int index, int count) {
+        ItemStack splitResult = content.split(count);
+        this.setChanged();
         return splitResult;
     }
 
     /**
      * Removes a stack from the given slot and returns it.
      */
-    @Nullable
     @Override
-    public ItemStack removeStackFromSlot(int index) {
-        ItemStack removeResult = ItemStackHelper.getAndRemove(Lists.newArrayList(content), index);
-        content = removeResult;
+    public ItemStack removeItemNoUpdate(int index) {
+        ItemStack removeResult = content;
+        content = ItemStack.EMPTY;
         return removeResult;
     }
 
     @Override
-    public void setInventorySlotContents(int index, @Nullable ItemStack stack) {
-        if (index != 0)
-            throw new IndexOutOfBoundsException();
-
+    public void setItem(int index, ItemStack stack) {
         this.content = stack;
-        if (stack != ItemStack.EMPTY && stack.getCount() > this.getInventoryStackLimit()) {
-            stack.setCount(this.getInventoryStackLimit());
-        }
+        stack.limitSize(this.getMaxStackSize());
+        this.setChanged();
     }
 
     @Override
-    public int getInventoryStackLimit() {
+    public int getMaxStackSize() {
         return 1;
     }
 
     @Override
-    public boolean isUsableByPlayer(PlayerEntity player) {
-        return this.world.getTileEntity(this.pos) != this ? false : player.getDistanceSq((double) this.pos.getX() + 0.5D, (double) this.pos.getY() + 0.5D, (double) this.pos.getZ() + 0.5D) <= 64.0D;
+    public boolean stillValid(Player player) {
+        return Container.stillValidBlockEntity(this, player);
     }
 
     @Override
-    public void openInventory(PlayerEntity player) {
-
+    public boolean canPlaceItem(int index, ItemStack stack) {
+        return isItemAnchor(stack);
     }
 
     @Override
-    public void closeInventory(PlayerEntity player) {
-
-    }
-
-    @Override
-    public boolean isItemValidForSlot(int index, ItemStack stack) {
-        boolean accepted = index == 0 &&
-                (stack == ItemStack.EMPTY || Objects.equals(stack.getItem(), Item.getItemFromBlock(DavincisVesselsMod.CONTENT.blockAnchorPoint)));
-        return accepted;
-    }
-
-    @Override
-    public void clear() {
+    public void clearContent() {
         content = ItemStack.EMPTY;
     }
 
-    @Override
     public void tick() {
-        if (instance != null && instance.hasChanged()) {
+        if (instance.hasChanged()) {
             instance.setChanged(false);
-
-            if (world instanceof ServerWorld) {
-                world.getChunk(pos).setModified(true);
-                markDirty();
-            }
+            this.setChanged();
+            level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
         }
     }
 
     @Override
-    @OnlyIn(Dist.CLIENT)
-    public Screen createScreen(ContainerAnchorPoint container, PlayerEntity player) {
-        return new GuiAnchorPoint(container);
-    }
-
-    @Nullable
-    @Override
-    public ContainerAnchorPoint createMenu(int window, PlayerInventory playerInv, PlayerEntity player) {
+    public ContainerAnchorPoint createMenu(int window, Inventory playerInv, Player player) {
         return new ContainerAnchorPoint(window, this, player);
     }
 

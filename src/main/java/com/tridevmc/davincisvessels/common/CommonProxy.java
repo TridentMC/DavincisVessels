@@ -4,15 +4,19 @@ import com.tridevmc.davincisvessels.common.command.DavincisCommands;
 import com.tridevmc.davincisvessels.common.handler.CommonHookContainer;
 import com.tridevmc.davincisvessels.common.handler.CommonPlayerTicker;
 import com.tridevmc.davincisvessels.common.handler.ConnectionHandler;
-import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
+import net.neoforged.neoforge.common.NeoForge;
 
 public class CommonProxy {
-    public void onSetup(FMLCommonSetupEvent e) {
-        MinecraftForge.EVENT_BUS.register(new CommonPlayerTicker());
-        MinecraftForge.EVENT_BUS.register(new CommonHookContainer());
-        MinecraftForge.EVENT_BUS.register(new ConnectionHandler());
+    public void registerHandlers(IEventBus bus) {
+    }
 
-        MinecraftForge.EVENT_BUS.addListener(DavincisCommands::register);
+    public void onSetup(FMLCommonSetupEvent e) {
+        NeoForge.EVENT_BUS.register(new CommonPlayerTicker());
+        NeoForge.EVENT_BUS.register(new CommonHookContainer());
+        NeoForge.EVENT_BUS.register(new ConnectionHandler());
+
+        NeoForge.EVENT_BUS.addListener(DavincisCommands::register);
     }
 }

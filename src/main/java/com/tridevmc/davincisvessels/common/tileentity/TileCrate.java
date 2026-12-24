@@ -5,25 +5,27 @@ import com.tridevmc.davincisvessels.common.entity.EntityVessel;
 import com.tridevmc.movingworld.api.IMovingTile;
 import com.tridevmc.movingworld.common.chunk.mobilechunk.MobileChunk;
 import com.tridevmc.movingworld.common.entity.EntityMovingWorld;
-import net.minecraft.client.renderer.texture.ITickable;
-import net.minecraft.entity.Entity;
-import net.minecraft.nbt.CompoundNBT;
-import net.minecraft.network.NetworkManager;
-import net.minecraft.network.play.server.SUpdateTileEntityPacket;
-import net.minecraft.tileentity.TileEntity;
-import net.minecraft.util.math.BlockPos;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.UUIDUtil;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
 
-public class TileCrate extends TileEntity implements IMovingTile, ITickable {
+import java.util.UUID;
+
+public class TileCrate extends BlockEntity implements IMovingTile {
     private EntityVessel parentVessel;
-    private int containedEntityId;
+    private UUID containedEntityId;
     private Entity containedEntity;
     private int refreshTime;
     private BlockPos chunkPos;
 
-    public TileCrate() {
-        super(DavincisVesselsMod.CONTENT.tileTypes.get(TileCrate.class));
+    public TileCrate(BlockPos pos, BlockState state) {
+        super(DavincisVesselsMod.CONTENT.tileCrate, pos, state);
         parentVessel = null;
-        containedEntityId = 0;
+        containedEntityId = null;
         containedEntity = null;
         refreshTime = 0;
     }
@@ -41,7 +43,7 @@ public class TileCrate extends TileEntity implements IMovingTile, ITickable {
 
     @Override
     public void setParentMovingWorld(EntityMovingWorld entityMovingWorld) {
-        setParentMovingWorld(entityMovingWorld, new BlockPos(BlockPos.ZERO));
+        setParentMovingWorld(entityMovingWorld, BlockPos.ZERO);
     }
 
     @Override
@@ -56,26 +58,7 @@ public class TileCrate extends TileEntity implements IMovingTile, ITickable {
 
     @Override
     public void tick(MobileChunk mobileChunk) {
-        // We'll try using this experimental tick function (sort of experimental) to keep the entity on the vessel...?
-        if (containedEntity == null) {
-            if (refreshTime > 0) {
-                refreshTime--;
-            }
-        } else if (!containedEntity.isAlive()) {
-            setContainedEntity(null);
-        } else {
-            containedEntity.setMotion(0, 0, 0);
-            if (parentVessel == null) {
-                containedEntity.setPosition(pos.getX() + 0.5d, pos.getY() + 0.15f + containedEntity.getYOffset(), pos.getZ() + 0.5d);
-            } else {
-                parentVessel.updatePassengerPosition(containedEntity, pos, 2);
-            }
-
-            if (containedEntity.hurtResistantTime > 0 || containedEntity.isSneaking()) {
-                containedEntity.posY += 1d;
-                releaseEntity();
-            }
-        }
+        this.tick();
     }
 
     public boolean canCatchEntity() {
@@ -93,54 +76,29 @@ public class TileCrate extends TileEntity implements IMovingTile, ITickable {
 
     public void setContainedEntity(Entity entity) {
         containedEntity = entity;
-        containedEntityId = containedEntity == null ? 0 : containedEntity.getEntityId();
+        containedEntityId = containedEntity == null ? null : containedEntity.getUUID();
         refreshTime = 0;
-    }
-
-    @Override
-    public SUpdateTileEntityPacket getUpdatePacket() {
-        CompoundNBT compound = new CompoundNBT();
-        write(compound);
-        return new SUpdateTileEntityPacket(pos, 0, compound);
-    }
-
-    @Override
-    public void onDataPacket(NetworkManager net, SUpdateTileEntityPacket packet) {
-        read(packet.getNbtCompound());
-    }
-
-    @Override
-    public void read(CompoundNBT tag) {
-        super.read(tag);
-        if (tag.contains("contained")) {
-            if (world == null) {
-                containedEntityId = tag.getInt("contained");
-            } else {
-                setContainedEntity(world.getEntityByID(tag.getInt("contained")));
-            }
+        if (level != null && !level.isClientSide()) {
+            this.setChanged();
         }
     }
 
     @Override
-    public CompoundNBT write(CompoundNBT tag) {
-        tag = super.write(tag);
-        if (containedEntity != null) {
-            tag.putInt("contained", containedEntity.getEntityId());
-        }
-        return tag;
+    protected void loadAdditional(ValueInput tag) {
+        super.loadAdditional(tag);
+        containedEntity = null;
+        containedEntityId = tag.read("contained", UUIDUtil.CODEC).orElse(null);
     }
 
     @Override
+    protected void saveAdditional(ValueOutput tag) {
+        super.saveAdditional(tag);
+        tag.storeNullable("contained", UUIDUtil.CODEC, containedEntityId);
+    }
+
     public void tick() {
-        if (world.isRemote) {
-            if (parentVessel != null && !parentVessel.isAlive()) {
-                parentVessel = null;
-            }
-            if (containedEntity == null) {
-                if (containedEntityId != 0) {
-                    setContainedEntity(world.getEntityByID(containedEntityId));
-                }
-            }
+        if (containedEntity == null && containedEntityId != null) {
+            containedEntity = level.getEntity(containedEntityId);
         }
 
         if (containedEntity == null) {
@@ -150,15 +108,15 @@ public class TileCrate extends TileEntity implements IMovingTile, ITickable {
         } else if (!containedEntity.isAlive()) {
             setContainedEntity(null);
         } else {
-            containedEntity.setMotion(0, 0, 0);
+            containedEntity.setDeltaMovement(0, 0, 0);
             if (parentVessel == null) {
-                containedEntity.setPosition(pos.getX() + 0.5d, pos.getY() + 0.15f + containedEntity.getYOffset(), pos.getZ() + 0.5d);
+                containedEntity.setPos(worldPosition.getX() + 0.5d, worldPosition.getY() + 0.15f, worldPosition.getZ() + 0.5d);
             } else {
-                parentVessel.updatePassengerPosition(containedEntity, pos, 2);
+                parentVessel.updatePassengerPosition(containedEntity, worldPosition, 2);
             }
 
-            if (containedEntity.hurtResistantTime > 0 || containedEntity.isSneaking()) {
-                containedEntity.posY += 1d;
+            if (!level.isClientSide() && (containedEntity.getInvulnerableTime() > 0 || containedEntity.isShiftKeyDown())) {
+                containedEntity.setPos(containedEntity.getX(), containedEntity.getY() + 1d, containedEntity.getZ());
                 releaseEntity();
             }
         }

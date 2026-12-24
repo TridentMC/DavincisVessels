@@ -2,29 +2,27 @@ package com.tridevmc.davincisvessels.common.network.message;
 
 import com.tridevmc.compound.network.message.Message;
 import com.tridevmc.compound.network.message.RegisteredMessage;
-import com.tridevmc.davincisvessels.DavincisVesselsMod;
+import com.tridevmc.davincisvessels.client.gui.ContainerAnchorPoint;
 import com.tridevmc.davincisvessels.common.tileentity.AnchorInstance;
 import com.tridevmc.davincisvessels.common.tileentity.BlockLocation;
 import com.tridevmc.davincisvessels.common.tileentity.TileAnchorPoint;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.entity.player.ServerPlayerEntity;
-import net.minecraft.nbt.CompoundNBT;
-import net.minecraft.world.ServerWorld;
-import net.minecraft.world.World;
-import net.minecraftforge.fml.LogicalSide;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.neoforged.fml.LogicalSide;
 
-import java.util.HashMap;
+import java.util.Map;
 import java.util.UUID;
 
 @RegisteredMessage(channel = "davincisvessels", destination = LogicalSide.SERVER)
 public class AnchorPointMessage extends Message {
 
-    public TileAnchorPoint anchorPoint;
+    public BlockPos pos;
     public TileAnchorPoint.AnchorPointAction action;
 
     public AnchorPointMessage(TileAnchorPoint anchorPoint, TileAnchorPoint.AnchorPointAction action) {
         super();
-        this.anchorPoint = anchorPoint;
+        this.pos = anchorPoint.getBlockPos();
         this.action = action;
     }
 
@@ -33,67 +31,41 @@ public class AnchorPointMessage extends Message {
     }
 
     @Override
-    public void handle(PlayerEntity sender) {
-        if (anchorPoint == null)
+    public void handle(Player sender) {
+        if (!(sender.containerMenu instanceof ContainerAnchorPoint container)
+                || !container.anchorPoint.getBlockPos().equals(pos) || !container.stillValid(sender))
             return;
 
-        World world = sender.world;
+        TileAnchorPoint anchorPoint = container.anchorPoint;
 
-
+        AnchorInstance instance = anchorPoint.getInstance();
         if (action == TileAnchorPoint.AnchorPointAction.SWITCH) {
             /*
               Clear the entries as well as notify the entries to clear us from them.
               Then switch mode.
              */
-            for (HashMap.Entry<UUID, BlockLocation> e : anchorPoint.getInstance().getRelatedAnchors().entrySet()) {
-                if (world.getTileEntity(e.getValue().getPos()) != null && world.getTileEntity(e.getValue().getPos()) instanceof TileAnchorPoint) {
-                    TileAnchorPoint entryAnchorPoint = (TileAnchorPoint) world.getTileEntity(e.getValue().getPos());
-                    ((ServerPlayerEntity) sender).connection.sendPacket(entryAnchorPoint.getUpdatePacket());
-                } else {
-                    DavincisVesselsMod.LOG.error("Invalid entries in anchor tile: " + anchorPoint.toString() + ", cleaning.");
+            for (Map.Entry<UUID, BlockLocation> e : instance.getRelatedAnchors().entrySet()) {
+                Level world = sender.level().getServer().getLevel(e.getValue().getDim());
+                if (world != null && world.isLoaded(e.getValue().getPos())
+                        && world.getBlockEntity(e.getValue().getPos()) instanceof TileAnchorPoint entryAnchorPoint) {
+                    entryAnchorPoint.getInstance().removeRelation(instance.getIdentifier());
                 }
             }
 
-            anchorPoint.getInstance().clearRelations();
-            anchorPoint.getInstance().setType(anchorPoint.getInstance().getType().opposite());
-            anchorPoint.getInstance().setIdentifier(UUID.randomUUID());
-            anchorPoint.markDirty();
-        } else if (anchorPoint.content != null) {
+            instance.clearRelations();
+            instance.setType(instance.getType().opposite());
+            instance.setIdentifier(UUID.randomUUID());
+        } else if (!anchorPoint.content.isEmpty()) {
             /*
               As a note, we don't set the relation of our own anchor because the anchor we
               would relate it to has yet to be placed, we set this info when the anchor is placed.
              */
-            if (anchorPoint.getInstance().getType() == AnchorInstance.InstanceType.LAND) {
-                if (anchorPoint.content.getTag() == null) {
-                    anchorPoint.content.setTag(new CompoundNBT());
-                }
-                if (anchorPoint.content.getTag().contains("INSTANCE"))
-                    anchorPoint.content.getTag().remove("INSTANCE");
-                AnchorInstance itemAnchorInstanceTag = new AnchorInstance();
-
-                itemAnchorInstanceTag.setType(AnchorInstance.InstanceType.VESSEL);
-                itemAnchorInstanceTag.setIdentifier(UUID.randomUUID());
-                itemAnchorInstanceTag.addRelation(anchorPoint.getInstance().getIdentifier(),
-                        new BlockLocation(anchorPoint.getPos(), sender.world.getDimension().getType()));
-                anchorPoint.content.getTag().put("INSTANCE", itemAnchorInstanceTag.serializeNBT());
-            } else {
-                if (anchorPoint.content.getTag() == null) {
-                    anchorPoint.content.setTag(new CompoundNBT());
-                }
-                if (anchorPoint.content.getTag().contains("INSTANCE"))
-                    anchorPoint.content.getTag().remove("INSTANCE");
-
-                AnchorInstance itemAnchorInstanceTag = new AnchorInstance();
-
-                itemAnchorInstanceTag.setType(AnchorInstance.InstanceType.LAND);
-                itemAnchorInstanceTag.setIdentifier(UUID.randomUUID());
-                itemAnchorInstanceTag.addRelation(anchorPoint.getInstance().getIdentifier(),
-                        new BlockLocation(anchorPoint.getPos(), sender.world.getDimension().getType()));
-                anchorPoint.content.getTag().put("INSTANCE", itemAnchorInstanceTag.serializeNBT());
-            }
+            AnchorInstance itemAnchorInstance = new AnchorInstance();
+            itemAnchorInstance.setType(instance.getType().opposite());
+            itemAnchorInstance.addRelation(instance.getIdentifier(),
+                    new BlockLocation(anchorPoint.getBlockPos(), sender.level().dimension()));
+            itemAnchorInstance.writeToItem(anchorPoint.content);
         }
-        anchorPoint.markDirty();
-        if (world instanceof ServerWorld)
-            world.getChunk(anchorPoint.getPos()).setModified(true);
+        anchorPoint.setChanged();
     }
 }

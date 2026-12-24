@@ -5,41 +5,40 @@ import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.tridevmc.davincisvessels.common.entity.EntityVessel;
-import net.minecraft.command.CommandSource;
-import net.minecraft.command.Commands;
-import net.minecraft.entity.player.ServerPlayerEntity;
-import net.minecraft.util.text.StringTextComponent;
+import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.Commands;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
 
 public class CommandDisassembleVessel {
 
-    public static void register(CommandDispatcher<CommandSource> dispatcher) {
+    public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("dvdisassemble")
-                .requires(p -> p.hasPermissionLevel(3))
+                .requires(Commands.hasPermission(Commands.LEVEL_ADMINS))
                 .executes(c -> execute(c, false, false))
-                .then(Commands.argument("force", BoolArgumentType.bool())).executes(c -> execute(c, BoolArgumentType.getBool(c, "force"), false))
-                .then(Commands.argument("force", BoolArgumentType.bool()).then(Commands.argument("drop", BoolArgumentType.bool()))
-                        .executes(c -> execute(c, BoolArgumentType.getBool(c, "force"), BoolArgumentType.getBool(c, "drop")))));
+                .then(Commands.argument("force", BoolArgumentType.bool())
+                        .executes(c -> execute(c, BoolArgumentType.getBool(c, "force"), false))
+                        .then(Commands.argument("drop", BoolArgumentType.bool())
+                                .executes(c -> execute(c, BoolArgumentType.getBool(c, "force"), BoolArgumentType.getBool(c, "drop"))))));
     }
 
-    private static int execute(CommandContext<CommandSource> d, boolean force, boolean drop) throws CommandSyntaxException {
-        ServerPlayerEntity player = d.getSource().asPlayer();
+    private static int execute(CommandContext<CommandSourceStack> d, boolean force, boolean drop) throws CommandSyntaxException {
+        ServerPlayer player = d.getSource().getPlayerOrException();
 
-        if (player.getRidingEntity() instanceof EntityVessel) {
-            EntityVessel vessel = (EntityVessel) player.getRidingEntity();
-
+        if (player.getVehicle() instanceof EntityVessel vessel) {
             if (!vessel.disassemble(force)) {
                 if (drop) {
                     vessel.dropAsItems();
-                    d.getSource().sendFeedback(new StringTextComponent("Unable to disassemble vessel, dropped as items."), true);
+                    d.getSource().sendSuccess(() -> Component.literal("Unable to disassemble vessel, dropped as items."), true);
                 } else {
-                    d.getSource().sendErrorMessage(new StringTextComponent("Failed to disassemble vessel, have you tried using force?"));
+                    d.getSource().sendFailure(Component.literal("Failed to disassemble vessel, have you tried using force?"));
                 }
             } else {
-                d.getSource().sendFeedback(new StringTextComponent("Disassembled vessel."), true);
+                d.getSource().sendSuccess(() -> Component.literal("Disassembled vessel."), true);
             }
             return 1;
         } else {
-            d.getSource().sendErrorMessage(new StringTextComponent("Not steering a vessel, no disassembly possible."));
+            d.getSource().sendFailure(Component.literal("Not steering a vessel, no disassembly possible."));
             return -1;
         }
     }

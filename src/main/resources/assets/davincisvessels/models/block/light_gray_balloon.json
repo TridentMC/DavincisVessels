@@ -1,6 +1,6 @@
 {
-    "parent": "block/cube_all",
-    "textures": {
-        "all": "davincisvessels:blocks/light_gray_balloon"
-    }
+  "parent": "block/cube_all",
+  "textures": {
+    "all": "davincisvessels:block/light_gray_balloon"
+  }
 }

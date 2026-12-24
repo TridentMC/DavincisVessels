@@ -1,7 +1,7 @@
 {
-    "variants": {
-        "": {
-            "model": "davincisvessels:block/yellow_balloon"
-        }
+  "variants": {
+    "": {
+      "model": "davincisvessels:block/yellow_balloon"
     }
+  }
 }

@@ -1,0 +1,10 @@
+{
+  "type": "crafting_shapeless",
+  "ingredients": [
+    "#c:dyes/cyan",
+    "#davincisvessels:balloon"
+  ],
+  "result": {
+    "id": "davincisvessels:cyan_balloon"
+  }
+}

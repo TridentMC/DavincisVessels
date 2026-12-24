@@ -1,31 +1,35 @@
 package com.tridevmc.davincisvessels.common.entity;
 
 import com.tridevmc.davincisvessels.DavincisVesselsMod;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.nbt.CompoundNBT;
-import net.minecraft.network.IPacket;
-import net.minecraft.network.datasync.DataParameter;
-import net.minecraft.network.datasync.DataSerializers;
-import net.minecraft.network.datasync.EntityDataManager;
-import net.minecraft.util.Hand;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.World;
-import net.minecraftforge.fml.network.NetworkHooks;
-
-import java.util.Objects;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityDimensions;
+import net.minecraft.world.entity.InterpolationHandler;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.storage.ValueInput;
+import net.minecraft.world.level.storage.ValueOutput;
+import net.minecraft.world.phys.Vec3;
 
 public class EntitySeat extends Entity {
 
-    private static final DataParameter<BlockPos> CHUNK_POS = EntityDataManager.createKey(EntitySeat.class, DataSerializers.BLOCK_POS);
-    private static final DataParameter<Integer> VESSEL_ID = EntityDataManager.createKey(EntitySeat.class, DataSerializers.VARINT);
+    private static final EntityDataAccessor<BlockPos> CHUNK_POS = SynchedEntityData.defineId(EntitySeat.class, EntityDataSerializers.BLOCK_POS);
+    private static final EntityDataAccessor<Integer> VESSEL_ID = SynchedEntityData.defineId(EntitySeat.class, EntityDataSerializers.INT);
 
-    public EntitySeat(World worldIn) {
-        super(DavincisVesselsMod.CONTENT.entityTypes.get(EntitySeat.class), worldIn);
+    public EntitySeat(Level worldIn) {
+        super(DavincisVesselsMod.CONTENT.entitySeat, worldIn);
     }
 
     public void setupVessel(EntityVessel vessel, BlockPos chunkPos) {
-        setPosition(vessel.posX, vessel.posY, vessel.posZ);
+        setPos(vessel.getX(), vessel.getY(), vessel.getZ());
         setVessel(vessel);
         setChunkPos(chunkPos);
     }
@@ -40,95 +44,93 @@ public class EntitySeat extends Entity {
     }
 
     @Override
-    protected void readAdditional(CompoundNBT compound) {
+    protected InterpolationHandler createInterpolationHandler() {
+        return InterpolationHandler.NO_OP;
     }
 
     @Override
-    protected void writeAdditional(CompoundNBT compound) {
+    public boolean save(ValueOutput output) {
+        return false;
     }
 
     @Override
-    public boolean processInitialInteract(PlayerEntity player, Hand hand) {
-        if (player.isSneaking()) {
-            return false;
-        } else if (this.isBeingRidden()) {
-            return true;
-        } else {
-            if (!this.world.isRemote) {
-                player.startRiding(this);
-            }
+    protected void readAdditionalSaveData(ValueInput compound) {
+    }
 
-            return true;
+    @Override
+    protected void addAdditionalSaveData(ValueOutput compound) {
+    }
+
+    @Override
+    public InteractionResult interact(Player player, InteractionHand hand, Vec3 location) {
+        if (player.isShiftKeyDown()) {
+            return InteractionResult.PASS;
+        } else if (!this.isVehicle() && !this.level().isClientSide()) {
+            player.startRiding(this);
         }
+        return InteractionResult.SUCCESS;
     }
 
     @Override
-    public void registerData() {
-        this.dataManager.register(CHUNK_POS, BlockPos.ZERO);
-        this.dataManager.register(VESSEL_ID, 0);
+    public boolean hurtServer(ServerLevel world, DamageSource source, float damage) {
+        return false;
+    }
+
+    @Override
+    protected void defineSynchedData(SynchedEntityData.Builder builder) {
+        builder.define(CHUNK_POS, BlockPos.ZERO);
+        builder.define(VESSEL_ID, 0);
     }
 
     public boolean setChunkPos(BlockPos chunkPos) {
         if (!getChunkPos().equals(chunkPos)) {
-            dataManager.set(CHUNK_POS, chunkPos);
+            entityData.set(CHUNK_POS, chunkPos);
             return true;
         }
         return false;
     }
 
     public BlockPos getChunkPos() {
-        return dataManager.get(CHUNK_POS);
+        return entityData.get(CHUNK_POS);
     }
 
     public EntityVessel getVessel() {
-        Entity foundEntity = world.getEntityByID(dataManager.get(VESSEL_ID));
-        EntityVessel vessel = null;
-
-        if (foundEntity instanceof EntityVessel)
-            vessel = (EntityVessel) foundEntity;
-
-        return vessel;
+        return level().getEntity(getVesselId()) instanceof EntityVessel vessel ? vessel : null;
     }
 
     public int getVesselId() {
-        return dataManager.get(VESSEL_ID);
+        return entityData.get(VESSEL_ID);
     }
 
     // Passenger code below.
 
     @Override
-    public double getMountedYOffset() {
-        return -0.3D;
+    protected void positionRider(Entity passenger, MoveFunction moveFunction) {
+        super.positionRider(passenger, moveFunction);
+        EntityVessel vessel = getVessel();
+        if (vessel != null) {
+            vessel.applyYawToEntity(passenger);
+        }
     }
 
     @Override
-    public void updatePassenger(Entity passenger) {
-        super.updatePassenger(passenger);
+    protected Vec3 getPassengerAttachmentPoint(Entity passenger, EntityDimensions dimensions, float scale) {
+        return new Vec3(0, -0.05D, 0);
     }
 
     @Override
-    public Entity getControllingPassenger() {
-        return this.getPassengers().isEmpty() ? null : this.getPassengers().get(0);
+    public Vec3 getDismountLocationForPassenger(LivingEntity passenger) {
+        return this.position();
     }
 
     @Override
-    public boolean canPassengerSteer() {
-        return false;
-    }
-
-    @Override
-    public IPacket<?> createSpawnPacket() {
-        return NetworkHooks.getEntitySpawningPacket(this);
-    }
-
-    @Override
-    public boolean canFitPassenger(Entity passenger) {
-        return this.getPassengers().size() < 1;
+    public boolean canAddPassenger(Entity passenger) {
+        return this.getPassengers().isEmpty();
     }
 
     public boolean setVessel(EntityVessel vessel) {
-        if (vessel != null && !Objects.equals(getVesselId(), vessel.getEntityId())) {
-            dataManager.set(VESSEL_ID, vessel.getEntityId());
+        if (vessel != null && getVesselId() != vessel.getId()) {
+            entityData.set(VESSEL_ID, vessel.getId());
             return true;
         }
         return false;

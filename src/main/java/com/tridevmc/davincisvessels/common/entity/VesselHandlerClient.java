@@ -9,6 +9,7 @@ public class VesselHandlerClient extends MovingWorldHandlerClient {
 
     public VesselHandlerClient(EntityMovingWorld movingWorld) {
         super(movingWorld);
+        this.movingWorld = movingWorld;
     }
 
     @Override

@@ -1,0 +1,16 @@
+{
+  "type": "crafting_shaped",
+  "pattern": [
+    " X ",
+    "XXX",
+    "ZYZ"
+  ],
+  "key": {
+    "X": "#c:ingots/iron",
+    "Y": "#c:storage_blocks/iron",
+    "Z": "#c:dusts/redstone"
+  },
+  "result": {
+    "id": "davincisvessels:anchor_point"
+  }
+}

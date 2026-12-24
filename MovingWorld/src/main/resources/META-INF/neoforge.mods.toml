@@ -1,0 +1,25 @@
+modLoader="javafml"
+loaderVersion="[2,)"
+license="Apache-2.0"
+
+[[mods]]
+modId="movingworld"
+version="26.3-6.0.0"
+displayName="MovingWorld"
+description='''
+A Library for allowing the movement of collections of blocks and tile entities.
+'''
+
+[[dependencies.movingworld]]
+modId="minecraft"
+type="required"
+versionRange="[26.3,26.4)"
+ordering="NONE"
+side="BOTH"
+
+[[dependencies.movingworld]]
+modId="neoforge"
+type="required"
+versionRange="[26.3.0.119,26.4)"
+ordering="NONE"
+side="BOTH"

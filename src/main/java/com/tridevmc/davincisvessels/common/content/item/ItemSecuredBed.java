@@ -1,21 +1,19 @@
 package com.tridevmc.davincisvessels.common.content.item;
 
-
 import com.tridevmc.davincisvessels.DavincisVesselsMod;
-import net.minecraft.block.BlockState;
-import net.minecraft.item.BlockItem;
-import net.minecraft.item.BlockItemUseContext;
-import net.minecraft.item.Item;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.block.state.BlockState;
 
 public class ItemSecuredBed extends BlockItem {
 
-    public ItemSecuredBed() {
-        super(DavincisVesselsMod.CONTENT.blockSecuredBed, new Item.Properties().group(DavincisVesselsMod.CONTENT.itemGroup).maxStackSize(1));
+    public ItemSecuredBed(Properties properties) {
+        super(DavincisVesselsMod.CONTENT.blockSecuredBed, properties.stacksTo(1));
     }
 
     @Override
-    public boolean placeBlock(BlockItemUseContext context, BlockState state) {
-        return context.getWorld().setBlockState(context.getPos(), state, 26);
+    protected boolean placeBlock(BlockPlaceContext context, BlockState state) {
+        return context.getLevel().setBlock(context.getClickedPos(), state, 26);
     }
 
 }

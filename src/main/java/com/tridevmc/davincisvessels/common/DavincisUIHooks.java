@@ -1,104 +1,69 @@
 package com.tridevmc.davincisvessels.common;
 
-import net.minecraft.client.gui.ScreenManager;
-import net.minecraft.entity.Entity;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.entity.player.ServerPlayerEntity;
-import net.minecraft.inventory.container.Container;
-import net.minecraft.inventory.container.ContainerType;
-import net.minecraft.tileentity.TileEntity;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.World;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
-import net.minecraftforge.common.extensions.IForgeContainerType;
-import net.minecraftforge.fml.DistExecutor;
-import net.minecraftforge.fml.network.IContainerFactory;
-import net.minecraftforge.fml.network.NetworkHooks;
-import net.minecraftforge.registries.IForgeRegistry;
-
-import java.util.Optional;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.MenuType;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.neoforged.neoforge.common.extensions.IMenuTypeExtension;
+import net.neoforged.neoforge.registries.RegisterEvent;
 
 public class DavincisUIHooks {
 
-    private static Optional<IElementProvider> lastProvider = Optional.empty();
-
-    public static <C extends Container> ContainerType<C> register(IForgeRegistry<ContainerType<?>> registry) {
-        ContainerType<C> containerType = IForgeContainerType.create(getFactory());
-        containerType.setRegistryName("davincisvessels", "containers");
-        registry.register(containerType);
-        DistExecutor.runWhenOn(Dist.CLIENT, () -> () -> ScreenManager.registerFactory(containerType, getScreenFactory()));
+    public static MenuType<AbstractContainerMenu> register(RegisterEvent.RegisterHelper<MenuType<?>> registry) {
+        MenuType<AbstractContainerMenu> containerType = IMenuTypeExtension.create(DavincisUIHooks::createContainer);
+        registry.register(Identifier.fromNamespaceAndPath("davincisvessels", "containers"), containerType);
         return containerType;
     }
 
-    private static <C extends Container> IContainerFactory<C> getFactory() {
-        return (windowId, inv, data) -> {
-            UIType type = UIType.byId(data.readByte());
-            World world = inv.player.world;
+    private static AbstractContainerMenu createContainer(int windowId, Inventory inv, RegistryFriendlyByteBuf data) {
+        UIType type = UIType.byId(data.readByte());
+        Level world = inv.player.level();
 
-            switch (type) {
-                case TILE:
-                    BlockPos pos = data.readBlockPos();
-                    TileEntity tile = world.getTileEntity(pos);
-                    if (tile instanceof IElementProvider) {
-                        lastProvider = Optional.of((IElementProvider) tile);
-                        return (C) ((IElementProvider) tile).createMenu(windowId, inv, inv.player);
-                    }
-                case ENTITY:
-                    int entityId = data.readVarInt();
-                    Entity entity = world.getEntityByID(entityId);
-                    if (entity instanceof IElementProvider) {
-                        lastProvider = Optional.of((IElementProvider) entity);
-                        return (C) ((IElementProvider) entity).createMenu(windowId, inv, inv.player);
-                    }
-                default:
-                    lastProvider = Optional.empty();
-                    return null;
-            }
+        Object provider = switch (type) {
+            case TILE -> world.getBlockEntity(data.readBlockPos());
+            case ENTITY -> world.getEntity(data.readVarInt());
         };
+        return provider instanceof IElementProvider<?> elementProvider ? elementProvider.createMenu(windowId, inv, inv.player) : null;
     }
 
-    @OnlyIn(Dist.CLIENT)
-    private static ScreenManager.IScreenFactory getScreenFactory() {
-        return (container, inv, name) -> lastProvider.map(eP -> eP.createScreen(container, inv.player)).orElse(null);
-    }
-
-    public static void openGui(PlayerEntity player, IElementProvider provider) {
-        if (player instanceof ServerPlayerEntity) {
-            if (provider instanceof TileEntity) {
-                openGui((ServerPlayerEntity) player, provider, ((TileEntity) provider).getPos());
+    public static void openGui(Player player, IElementProvider<?> provider) {
+        if (player instanceof ServerPlayer) {
+            if (provider instanceof BlockEntity) {
+                openGui((ServerPlayer) player, provider, ((BlockEntity) provider).getBlockPos());
             } else if (provider instanceof Entity) {
-                openGui((ServerPlayerEntity) player, provider, ((Entity) provider).getEntityId());
+                openGui((ServerPlayer) player, provider, ((Entity) provider).getId());
             }
         } else {
             throw new ClassCastException(String.format("Unable to cast type %s to ServerPlayerEntity", player.getClass().getName()));
         }
     }
 
-    public static void openGui(ServerPlayerEntity player, IElementProvider provider, BlockPos pos) {
-        NetworkHooks.openGui(player, provider, packetBuffer -> {
+    public static void openGui(ServerPlayer player, IElementProvider<?> provider, BlockPos pos) {
+        player.openMenu(provider, packetBuffer -> {
             packetBuffer.writeByte(UIType.TILE.id);
             packetBuffer.writeBlockPos(pos);
         });
     }
 
-    public static void openGui(ServerPlayerEntity player, IElementProvider provider, int entity) {
-        NetworkHooks.openGui(player, provider, packetBuffer -> {
-            packetBuffer.writeByte(UIType.TILE.id);
+    public static void openGui(ServerPlayer player, IElementProvider<?> provider, int entity) {
+        player.openMenu(provider, packetBuffer -> {
+            packetBuffer.writeByte(UIType.ENTITY.id);
             packetBuffer.writeVarInt(entity);
         });
     }
 
     private enum UIType {
         TILE(0),
-        ENTITY(1),
-        OTHER(2);
+        ENTITY(1);
 
-        private static final UIType[] TYPES;
-
-        static {
-            TYPES = new UIType[]{TILE, ENTITY, OTHER};
-        }
+        private static final UIType[] TYPES = {TILE, ENTITY};
 
         private final int id;
 
@@ -108,10 +73,6 @@ public class DavincisUIHooks {
 
         public static UIType byId(int id) {
             return TYPES[id];
-        }
-
-        public int getId() {
-            return this.id;
         }
     }
 

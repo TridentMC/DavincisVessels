@@ -1,95 +1,67 @@
 package com.tridevmc.davincisvessels.client.render;
 
-import com.mojang.blaze3d.platform.GlStateManager;
-import com.tridevmc.davincisvessels.DavincisVesselsMod;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
 import com.tridevmc.davincisvessels.common.content.block.BlockHelm;
-import com.tridevmc.davincisvessels.common.entity.EntityVessel;
 import com.tridevmc.davincisvessels.common.tileentity.TileHelm;
-import com.tridevmc.movingworld.api.IMovingTile;
-import net.minecraft.block.BlockState;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.model.IBakedModel;
-import net.minecraft.client.renderer.texture.AtlasTexture;
-import net.minecraft.client.renderer.tileentity.TileEntityRenderer;
-import net.minecraft.util.Direction;
+import net.minecraft.client.renderer.Sheets;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.block.dispatch.BlockStateModelPart;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
+import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
+import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.core.Direction;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
+import org.jspecify.annotations.Nullable;
 
-import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 
-public class TileEntityHelmRenderer extends TileEntityRenderer<TileHelm> {
+public class TileEntityHelmRenderer implements BlockEntityRenderer<TileHelm, TileEntityHelmRenderer.State> {
+    private static final int[] NO_TINTS = {};
 
     @Override
-    public void render(TileHelm te, double x, double y, double z, float partialTicks, int destroyStage) {
-        try {
-            renderHelm(te, x, y, z, partialTicks);
-        } catch (Exception e) {
-            if (e instanceof IOException)
-                e.printStackTrace();
-            else
-                DavincisVesselsMod.LOG.error("Error when rendering helm, ", e);
-        }
+    public State createRenderState() {
+        return new State();
     }
 
-    private void renderHelm(TileHelm helm, double x, double y, double z, float partialTicks) throws Exception {
-        EntityVessel vessel = null;
-        BlockState blockState = getWorld().getBlockState(helm.getPos());
-        Direction blockStateFacing = Direction.UP;
+    @Override
+    public void extractRenderState(TileHelm helm, State state, float partialTicks, Vec3 camera, ModelFeatureRenderer.@Nullable CrumblingOverlay breakProgress) {
+        BlockEntityRenderer.super.extractRenderState(helm, state, partialTicks, camera, breakProgress);
+        BlockState blockState = helm.getBlockState();
+        Direction facing = blockState.getValue(BlockHelm.FACING);
 
-        if (blockState.getBlock() instanceof BlockHelm)
-            blockStateFacing = blockState.get(BlockHelm.FACING);
-        if (((IMovingTile) helm).getParentMovingWorld() != null && ((IMovingTile) helm).getParentMovingWorld() instanceof EntityVessel) {
-            vessel = (EntityVessel) ((IMovingTile) helm).getParentMovingWorld();
+        state.vesselPitch = helm.getParentMovingWorld() == null ? 0 : helm.getParentMovingWorld().getXRot(partialTicks);
+        if (facing == Direction.NORTH || facing == Direction.WEST) {
+            state.vesselPitch *= -1;
         }
+        state.onZAxis = facing.getAxis() == Direction.Axis.Z;
 
-        float vesselPitch = 0;
-        if (vessel != null)
-            vesselPitch = vessel.prevRotationPitch + (vessel.rotationPitch - vessel.prevRotationPitch) * partialTicks;
+        state.wheel.clear();
+        Minecraft.getInstance().getModelManager().getBlockStateModelSet()
+                .get(blockState.setValue(BlockHelm.IS_WHEEL, true))
+                .collectParts(RandomSource.create(0), state.wheel);
+    }
 
-        if (blockStateFacing == Direction.NORTH || blockStateFacing == Direction.WEST) {
-            vesselPitch *= -1;
-        }
-        boolean onZAxis = blockStateFacing.getAxis() == Direction.Axis.Z;
+    @Override
+    public void submit(State state, PoseStack matrix, SubmitNodeCollector collector, CameraRenderState camera) {
+        matrix.pushPose();
+        matrix.translate(.5F, 10F / 16F, .5F);
+        matrix.rotateDegrees(state.onZAxis ? Axis.ZP : Axis.XP, state.vesselPitch * 10);
+        matrix.translate(-.5F, -10F / 16F, -.5F);
+        collector.submitBlockModel(matrix, Sheets.cutoutBlockItemSheet(), List.copyOf(state.wheel), NO_TINTS,
+                state.lightCoords, OverlayTexture.NO_OVERLAY, 0);
+        matrix.popPose();
+    }
 
-        float translateX, translateY, translateZ;
-
-        if (onZAxis) {
-            translateX = .5F;
-            translateY = 10F / 16F;
-            translateZ = 0F;
-        } else {
-            translateX = 0F;
-            translateY = 10F / 16F;
-            translateZ = -.5F;
-        }
-
-        GlStateManager.pushMatrix();
-        Minecraft.getInstance().getTextureManager().bindTexture(AtlasTexture.LOCATION_BLOCKS_TEXTURE);
-        GlStateManager.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
-        GlStateManager.enableBlend();
-        GlStateManager.disableCull();
-        GlStateManager.enableRescaleNormal();
-
-        if (Minecraft.isAmbientOcclusionEnabled()) {
-            GlStateManager.shadeModel(7425);
-        } else {
-            GlStateManager.shadeModel(7424);
-        }
-
-        GlStateManager.translated(x, y, z + 1);
-
-        GlStateManager.translatef(translateX, translateY, translateZ);
-        GlStateManager.rotatef(vesselPitch * 10, onZAxis ? 0 : 1, 0, onZAxis ? 1 : 0);
-        GlStateManager.translatef(-translateX, -translateY, -translateZ);
-
-        BlockState wheelState = blockState.with(BlockHelm.IS_WHEEL, true);
-        IBakedModel stateModel = Minecraft.getInstance().getBlockRendererDispatcher()
-                .getModelForState(wheelState);
-        Minecraft.getInstance().getBlockRendererDispatcher().getBlockModelRenderer()
-                .renderModelBrightness(stateModel, wheelState, 1, false);
-
-        GlStateManager.disableBlend();
-        GlStateManager.enableCull();
-        GlStateManager.disableRescaleNormal();
-        GlStateManager.popMatrix();
-
+    public static class State extends BlockEntityRenderState {
+        public final List<BlockStateModelPart> wheel = new ArrayList<>();
+        public float vesselPitch;
+        public boolean onZAxis;
     }
 }

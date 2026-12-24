@@ -22,19 +22,19 @@
             "model": "davincisvessels:block/helm"
         },
         "facing=north,wheel=true": {
-            "model": "davincisvessels:block/helm_wheel",
-            "y": 90
+            "model": "davincisvessels:block/helm_wheel"
         },
         "facing=south,wheel=true": {
             "model": "davincisvessels:block/helm_wheel",
-            "y": 270
+            "y": 180
         },
         "facing=west,wheel=true": {
-            "model": "davincisvessels:block/helm_wheel"
+            "model": "davincisvessels:block/helm_wheel",
+            "y": 270
         },
         "facing=east,wheel=true": {
             "model": "davincisvessels:block/helm_wheel",
-            "y": 180
+            "y": 90
         },
         "facing=up,wheel=true": {
             "model": "davincisvessels:block/helm_wheel"

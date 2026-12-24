@@ -1,0 +1,17 @@
+{
+  "type": "crafting_shaped",
+  "pattern": [
+    "VXV",
+    "XO#",
+    " # "
+  ],
+  "key": {
+    "#": "#c:ingots/gold",
+    "X": "#c:ingots/iron",
+    "V": "minecraft:glass_pane",
+    "O": "#c:dusts/redstone"
+  },
+  "result": {
+    "id": "davincisvessels:gauge"
+  }
+}

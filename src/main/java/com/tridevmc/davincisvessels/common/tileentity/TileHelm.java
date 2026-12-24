@@ -2,7 +2,6 @@ package com.tridevmc.davincisvessels.common.tileentity;
 
 import com.tridevmc.davincisvessels.DavincisVesselsMod;
 import com.tridevmc.davincisvessels.client.gui.ContainerHelm;
-import com.tridevmc.davincisvessels.client.gui.GuiHelm;
 import com.tridevmc.davincisvessels.common.IElementProvider;
 import com.tridevmc.davincisvessels.common.entity.EntityVessel;
 import com.tridevmc.davincisvessels.common.entity.VesselAssemblyInteractor;
@@ -13,15 +12,13 @@ import com.tridevmc.movingworld.common.chunk.mobilechunk.MobileChunk;
 import com.tridevmc.movingworld.common.entity.EntityMovingWorld;
 import com.tridevmc.movingworld.common.entity.MovingWorldInfo;
 import com.tridevmc.movingworld.common.tile.TileMovingMarkingBlock;
-import net.minecraft.client.gui.screen.Screen;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.entity.player.PlayerInventory;
-import net.minecraft.inventory.container.Container;
-import net.minecraft.nbt.CompoundNBT;
-import net.minecraft.util.math.BlockPos;
-import net.minecraft.world.World;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
 
 public class TileHelm extends TileMovingMarkingBlock implements IElementProvider<ContainerHelm> {
 
@@ -31,23 +28,20 @@ public class TileHelm extends TileMovingMarkingBlock implements IElementProvider
     private MovingWorldInfo info;
     private BlockPos chunkPos;
 
-    public TileHelm() {
-        super(DavincisVesselsMod.CONTENT.tileTypes.get(TileHelm.class));
+    public TileHelm(BlockPos pos, BlockState state) {
+        super(DavincisVesselsMod.CONTENT.tileHelm, pos, state);
         activeVessel = null;
     }
 
     @Override
-    public void assembledMovingWorld(PlayerEntity player, boolean returnVal) {
+    public void assembledMovingWorld(Player player, boolean returnVal) {
         sendAssembleResult(player, false);
         sendAssembleResult(player, true);
-
-        // TODO: Achievements are gone.
-        //player.addStat(getAssembleResult().isOK() ? DavincisVesselsContent.achievementAssembleSuccess : DavincisVesselsContent.achievementAssembleFailure);
     }
 
     @Override
     public void setParentMovingWorld(EntityMovingWorld movingWorld, BlockPos chunkPos) {
-        chunkPos = pos;
+        this.chunkPos = chunkPos;
         activeVessel = (EntityVessel) movingWorld;
     }
 
@@ -58,7 +52,7 @@ public class TileHelm extends TileMovingMarkingBlock implements IElementProvider
 
     @Override
     public void setParentMovingWorld(EntityMovingWorld entityMovingWorld) {
-        setParentMovingWorld(entityMovingWorld, new BlockPos(BlockPos.ZERO));
+        setParentMovingWorld(entityMovingWorld, BlockPos.ZERO);
     }
 
     @Override
@@ -107,27 +101,19 @@ public class TileHelm extends TileMovingMarkingBlock implements IElementProvider
     }
 
     @Override
-    public EntityMovingWorld getMovingWorld(World worldObj) {
+    public EntityMovingWorld getMovingWorld(Level worldObj) {
         return new EntityVessel(worldObj);
     }
 
     @Override
-    public void mountedMovingWorld(PlayerEntity player, EntityMovingWorld movingWorld, MountStage stage) {
-        switch (stage) {
-            case PREMSG: {
-                sendAssembleResult(player, false);
-            }
-            case PRERIDE: {
-            }
-            case POSTRIDE: {
-                // TODO: Achievements are gone
-                // player.addStat(DavincisVesselsContent.achievementAssembleMount);
-            }
+    public void mountedMovingWorld(Player player, EntityMovingWorld movingWorld, MountStage stage) {
+        if (stage == MountStage.PREMSG) {
+            sendAssembleResult(player, false);
         }
     }
 
     @Override
-    public void undoCompilation(PlayerEntity player) {
+    public void undoCompilation(Player player) {
         super.undoCompilation(player);
         sendAssembleResult(player, false);
         sendAssembleResult(player, true);
@@ -138,8 +124,8 @@ public class TileHelm extends TileMovingMarkingBlock implements IElementProvider
         return new VesselAssemblyInteractor();
     }
 
-    public void sendAssembleResult(PlayerEntity player, boolean sendPrev) {
-        if (!world.isRemote) {
+    public void sendAssembleResult(Player player, boolean sendPrev) {
+        if (!level.isClientSide()) {
             AssembleResult res;
             if (sendPrev) {
                 res = getPrevAssembleResult();
@@ -152,31 +138,25 @@ public class TileHelm extends TileMovingMarkingBlock implements IElementProvider
                 res.assemblyInteractor = this.getNewAssemblyInteractor();
             }
 
-            new AssembleResultMessage(res, sendPrev).sendToAllTracking(this);
+            new AssembleResultMessage(this, res, sendPrev).sendToAllTracking(this);
         }
     }
 
     @Override
-    public CompoundNBT write(CompoundNBT tag) {
+    public CompoundTag write(CompoundTag tag) {
         tag = super.write(tag);
         tag.putBoolean("submergeVesselOnAssemble", submerge);
         return tag;
     }
 
     @Override
-    public void read(CompoundNBT tag) {
+    public void read(CompoundTag tag) {
         super.read(tag);
-        submerge = tag.getBoolean("submergeVesselOnAssemble");
+        submerge = tag.getBooleanOr("submergeVesselOnAssemble", false);
     }
 
     @Override
-    public Container createMenu(int window, PlayerInventory playerInventory, PlayerEntity player) {
+    public AbstractContainerMenu createMenu(int window, Inventory playerInventory, Player player) {
         return new ContainerHelm(window, this, player);
-    }
-
-    @Override
-    @OnlyIn(Dist.CLIENT)
-    public Screen createScreen(ContainerHelm container, PlayerEntity player) {
-        return new GuiHelm(container);
     }
 }

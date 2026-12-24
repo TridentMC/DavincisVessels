@@ -4,10 +4,12 @@ import com.tridevmc.compound.network.message.Message;
 import com.tridevmc.compound.network.message.RegisteredMessage;
 import com.tridevmc.davincisvessels.DavincisVesselsMod;
 import com.tridevmc.davincisvessels.common.entity.EntityVessel;
-import net.minecraft.entity.player.PlayerEntity;
-import net.minecraft.entity.player.ServerPlayerEntity;
-import net.minecraft.util.text.StringTextComponent;
-import net.minecraftforge.fml.LogicalSide;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Player;
+import net.neoforged.fml.LogicalSide;
+
+import java.util.Objects;
 
 /**
  * Created by darkevilmac on 1/29/2017.
@@ -15,12 +17,12 @@ import net.minecraftforge.fml.LogicalSide;
 @RegisteredMessage(channel = "davincisvessels", destination = LogicalSide.SERVER)
 public class RequestSubmerseMessage extends Message {
 
-    public EntityVessel vessel;
+    public int vesselId;
     public boolean doSumberse;
 
     public RequestSubmerseMessage(EntityVessel vessel, boolean doSumberse) {
         super();
-        this.vessel = vessel;
+        this.vesselId = vessel.getId();
         this.doSumberse = doSumberse;
     }
 
@@ -29,20 +31,20 @@ public class RequestSubmerseMessage extends Message {
     }
 
     @Override
-    public void handle(PlayerEntity sender) {
-        if (vessel != null) {
-            if (doSumberse && !vessel.canSubmerge()) {
-                if (sender instanceof ServerPlayerEntity) {
-                    ((ServerPlayerEntity) sender).connection.disconnect(new StringTextComponent("Invalid submerse request!" +
-                            "\nCheating to go underwater... reconsider your life choices."));
-                    DavincisVesselsMod.LOG.warn("A user tried to submerse in a vessel that can't, user info: " + sender.getGameProfile().toString());
-                }
-                return;
-            }
+    public void handle(Player sender) {
+        if (!(sender.level().getEntity(vesselId) instanceof EntityVessel vessel)
+                || !Objects.equals(vessel.getControllingPassenger(), sender))
+            return;
 
-            vessel.setSubmerge(doSumberse);
-            // TODO: Achievements are gone.
-            //sender.addStat(DavincisVesselsContent.achievementSubmerseVessel);
+        if (doSumberse && !vessel.canSubmerge()) {
+            if (sender instanceof ServerPlayer) {
+                ((ServerPlayer) sender).connection.disconnect(Component.literal("Invalid submerse request!" +
+                        "\nCheating to go underwater... reconsider your life choices."));
+                DavincisVesselsMod.LOG.warn("A user tried to submerse in a vessel that can't, user info: " + sender.getGameProfile());
+            }
+            return;
         }
+
+        vessel.setSubmerge(doSumberse);
     }
 }

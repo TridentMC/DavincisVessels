@@ -1,0 +1,10 @@
+{
+  "type": "crafting_shapeless",
+  "ingredients": [
+    "davincisvessels:buffer",
+    "minecraft:slime_ball"
+  ],
+  "result": {
+    "id": "davincisvessels:sticky_buffer"
+  }
+}

@@ -1,58 +1,81 @@
 package com.tridevmc.davincisvessels.client;
 
-import com.tridevmc.compound.config.CompoundConfig;
+import com.tridevmc.davincisvessels.DavincisVesselsMod;
 import com.tridevmc.davincisvessels.client.control.DavincisKeybinds;
 import com.tridevmc.davincisvessels.client.control.VesselKeyHandler;
+import com.tridevmc.davincisvessels.client.gui.ContainerAnchorPoint;
+import com.tridevmc.davincisvessels.client.gui.ContainerEngine;
+import com.tridevmc.davincisvessels.client.gui.ContainerHelm;
+import com.tridevmc.davincisvessels.client.gui.ContainerVessel;
+import com.tridevmc.davincisvessels.client.gui.GuiAnchorPoint;
+import com.tridevmc.davincisvessels.client.gui.GuiEngine;
+import com.tridevmc.davincisvessels.client.gui.GuiHelm;
+import com.tridevmc.davincisvessels.client.gui.GuiVessel;
 import com.tridevmc.davincisvessels.client.handler.ClientHookContainer;
+import com.tridevmc.davincisvessels.client.render.ModelParachute;
 import com.tridevmc.davincisvessels.client.render.RenderParachute;
 import com.tridevmc.davincisvessels.client.render.RenderSeat;
 import com.tridevmc.davincisvessels.client.render.TileEntityGaugeRenderer;
 import com.tridevmc.davincisvessels.client.render.TileEntityHelmRenderer;
 import com.tridevmc.davincisvessels.common.CommonProxy;
-import com.tridevmc.davincisvessels.common.entity.EntityParachute;
-import com.tridevmc.davincisvessels.common.entity.EntitySeat;
-import com.tridevmc.davincisvessels.common.entity.EntityVessel;
-import com.tridevmc.davincisvessels.common.tileentity.TileGauge;
-import com.tridevmc.davincisvessels.common.tileentity.TileHelm;
-import com.tridevmc.movingworld.client.render.RenderMovingWorld;
-import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.fml.ModLoadingContext;
-import net.minecraftforge.fml.client.registry.ClientRegistry;
-import net.minecraftforge.fml.client.registry.RenderingRegistry;
-import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
+import com.tridevmc.davincisvessels.common.content.DavincisVesselsContent;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.renderer.entity.NoopRenderer;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
+import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
+import net.neoforged.neoforge.common.NeoForge;
 
 public class ClientProxy extends CommonProxy {
 
-    public DavincisKeybinds keybinds;
+    public final DavincisKeybinds keybinds = new DavincisKeybinds();
+
+    @Override
+    public void registerHandlers(IEventBus bus) {
+        super.registerHandlers(bus);
+        bus.addListener(this.keybinds::register);
+        bus.addListener(this::registerRenderers);
+        bus.addListener(this::registerLayers);
+        bus.addListener(this::registerScreens);
+    }
 
     @Override
     public void onSetup(FMLCommonSetupEvent e) {
         super.onSetup(e);
-        MinecraftForge.EVENT_BUS.register(new ClientHookContainer());
-        registerKeyHandlers();
-        registerRenderers();
+        NeoForge.EVENT_BUS.register(new ClientHookContainer());
+        NeoForge.EVENT_BUS.register(new VesselKeyHandler(this.keybinds));
     }
 
-    private void registerKeyHandlers() {
-        keybinds = CompoundConfig.of(DavincisKeybinds.class, ModLoadingContext.get().getActiveContainer());
-        keybinds.addToControlsMenu();
-        MinecraftForge.EVENT_BUS.register(new VesselKeyHandler(keybinds));
+    private void registerRenderers(EntityRenderersEvent.RegisterRenderers e) {
+        DavincisVesselsContent content = DavincisVesselsMod.CONTENT;
+        e.registerEntityRenderer(content.entityVessel, NoopRenderer::new);
+        e.registerEntityRenderer(content.entityParachute, RenderParachute::new);
+        e.registerEntityRenderer(content.entitySeat, RenderSeat::new);
+        e.registerBlockEntityRenderer(content.tileGauge, c -> new TileEntityGaugeRenderer());
+        e.registerBlockEntityRenderer(content.tileHelm, c -> new TileEntityHelmRenderer());
     }
 
-    private void registerRenderers() {
-        registerEntityRenderers();
-        registerTileRenderers();
+    private void registerLayers(EntityRenderersEvent.RegisterLayerDefinitions e) {
+        e.registerLayerDefinition(ModelParachute.LAYER, ModelParachute::createLayer);
     }
 
-    private void registerEntityRenderers() {
-        RenderingRegistry.registerEntityRenderingHandler(EntityVessel.class, RenderMovingWorld::new);
-        RenderingRegistry.registerEntityRenderingHandler(EntityParachute.class, RenderParachute::new);
-        RenderingRegistry.registerEntityRenderingHandler(EntitySeat.class, RenderSeat::new);
+    private void registerScreens(RegisterMenuScreensEvent e) {
+        e.<AbstractContainerMenu, AbstractContainerScreen<AbstractContainerMenu>>register(DavincisVesselsMod.CONTENT.universalContainerType, this::createScreen);
     }
 
-    private void registerTileRenderers() {
-        ClientRegistry.bindTileEntitySpecialRenderer(TileGauge.class, new TileEntityGaugeRenderer());
-        ClientRegistry.bindTileEntitySpecialRenderer(TileHelm.class, new TileEntityHelmRenderer());
+    @SuppressWarnings("unchecked")
+    private AbstractContainerScreen<AbstractContainerMenu> createScreen(AbstractContainerMenu container, Inventory inventory, Component title) {
+        AbstractContainerScreen<?> screen = switch (container) {
+            case ContainerHelm helm -> new GuiHelm(helm, inventory, title);
+            case ContainerVessel vessel -> new GuiVessel(vessel, inventory, title);
+            case ContainerAnchorPoint anchorPoint -> new GuiAnchorPoint(anchorPoint, inventory, title);
+            case ContainerEngine engine -> new GuiEngine(engine, inventory, title);
+            default -> throw new IllegalArgumentException("No screen for container " + container.getClass().getName());
+        };
+        return (AbstractContainerScreen<AbstractContainerMenu>) screen;
     }
-
 }
