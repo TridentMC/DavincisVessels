@@ -1,5 +1,7 @@
 # Davinci's Vessels
 #### A continuation of Archimedes Ships by CKathode
+[>> Downloads <<](https://ci.tridevmc.com/#/DavincisVessels/26.3)
+
 ---
 
 If you have feature suggestions feel free to add them as an issue.
