@@ -52,7 +52,6 @@ import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.minecraft.world.phys.shapes.VoxelShape;
 import net.neoforged.neoforge.entity.IEntityWithComplexSpawn;
 import org.jspecify.annotations.Nullable;
 
@@ -66,6 +65,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 import javax.annotation.Nonnull;
 
 /**
@@ -304,8 +304,8 @@ public abstract class EntityMovingWorld extends Entity implements IEntityWithCom
             this.setDeltaMovement(Vec3.ZERO);
         }
 
-        OrientedBoundingBox.CollisionResult movementResult = this.tryMove(movement, this.getRealBoundingBox(), List.of());
-        Vec3dMod allowedMovement = movementResult.getClampedMovement();
+        List<OrientedBoundingBox> boxes = this.getCollisionBoxes(this.getYRot());
+        Vec3 allowedMovement = OrientedBoundingBox.clampMovement(boxes, this.getPotentialCollisions(boxes, movement), movement);
 
         if (allowedMovement.lengthSqr() > 1.0E-7D) {
             this.setPos(this.getX() + allowedMovement.x, this.getY() + allowedMovement.y, this.getZ() + allowedMovement.z);
@@ -323,16 +323,37 @@ public abstract class EntityMovingWorld extends Entity implements IEntityWithCom
                 allowedMovement.z == movement.z ? motion.z : 0);
     }
 
-    private List<AABB> getPotentialCollisions(OrientedBoundingBox collisionBox, Vec3 move) {
+    private List<AABB> getPotentialCollisions(List<OrientedBoundingBox> collisionBoxes, Vec3 move) {
         List<AABB> boxes = Lists.newArrayList();
-        this.level().getBlockCollisions(this, collisionBox.getSweptBounds(move)).forEach(v -> boxes.addAll(v.toAabbs()));
+        for (OrientedBoundingBox collisionBox : collisionBoxes) {
+            this.level().getBlockCollisions(this, collisionBox.getSweptBounds(move)).forEach(v -> boxes.addAll(v.toAabbs()));
+        }
         return boxes;
     }
 
-    public OrientedBoundingBox.CollisionResult tryMove(Vec3 move, OrientedBoundingBox collisionBox, List<VoxelShape> potentialHits) {
-        List<AABB> boxes = this.getPotentialCollisions(collisionBox, move);
-        potentialHits.forEach(v -> boxes.addAll(v.toAabbs()));
-        return collisionBox.getCollisionResult(boxes, move);
+    /**
+     * The hull followed by everyone riding it, as they would be placed at the given yaw.
+     */
+    private List<OrientedBoundingBox> getCollisionBoxes(float yaw) {
+        AABB hull = this.getRealBoundingBox().getBb();
+        List<OrientedBoundingBox> boxes = Lists.newArrayList(new OrientedBoundingBox(hull, 0, yaw, 0));
+        // Legs that hang below the hull would catch on the ground.
+        this.getRiderBoxes(yaw).forEach(box -> boxes.add(new OrientedBoundingBox(
+                box.setMinY(Math.max(box.minY, hull.minY)).deflate(1D / 50D))));
+        return boxes;
+    }
+
+    protected Stream<AABB> getRiderBoxes(float yaw) {
+        return this.getPassengers().stream().map(passenger -> passenger.getBoundingBox()
+                .move(this.getPassengerPosition(passenger, this.riderDestination, 1, yaw).subtract(passenger.position())));
+    }
+
+    protected boolean canTurnTo(float yaw) {
+        List<OrientedBoundingBox> current = this.getCollisionBoxes(this.getYRot());
+        List<OrientedBoundingBox> turned = this.getCollisionBoxes(yaw);
+        List<AABB> obstacles = this.getPotentialCollisions(turned, Vec3.ZERO);
+        return IntStream.range(0, turned.size())
+                .noneMatch(i -> turned.get(i).hasNewCollision(obstacles, current.get(i)));
     }
 
     @Override
@@ -481,8 +502,7 @@ public abstract class EntityMovingWorld extends Entity implements IEntityWithCom
                 + (this.motionYaw * this.getMovingWorldCapabilities().getBankingMultiplier() - this.getXRot()) * 0.15f;
         float newMotionYaw = motionYaw * 0.7F;
         float newRotationYaw = newMotionYaw + this.getYRot();
-        OrientedBoundingBox obb = new OrientedBoundingBox(this.getRealBoundingBox().getBb(), 0, newRotationYaw, 0);
-        if (obb.hasNewCollision(this.getPotentialCollisions(obb, Vec3.ZERO), this.getRealBoundingBox())) {
+        if (!this.canTurnTo(newRotationYaw)) {
             this.motionYaw = 0;
             return;
         }
@@ -499,61 +519,63 @@ public abstract class EntityMovingWorld extends Entity implements IEntityWithCom
 
     public void updatePassengerPosition(Entity passenger, BlockPos riderDestination, int flags) {
         if (passenger != null && riderDestination != null && !this.disassembling) {
-            int frontDir = this.frontDirection.get2DDataValue();
-
-            float yaw = (float) Math.toRadians(this.getYRot());
-            float pitch = (float) Math.toRadians(this.getXRot());
-
-            int x1 = riderDestination.getX(), y1 = riderDestination.getY(), z1 = riderDestination.getZ();
-            if ((flags & 1) == 1) {
-                if (frontDir == 0) {
-                    z1 -= 1;
-                } else if (frontDir == 1) {
-                    x1 += 1;
-                } else if (frontDir == 2) {
-                    z1 += 1;
-                } else if (frontDir == 3) {
-                    x1 -= 1;
-                }
-
-                BlockPos blockPos = new BlockPos(x1, Mth.floor(y1 + this.getMountedYOffset() + this.getYOffset(passenger)),
-                        z1);
-                BlockState state = this.mobileChunk.getBlockState(blockPos);
-                if (state.isSolidRender()) {
-                    x1 = riderDestination.getX();
-                    y1 = riderDestination.getY();
-                    z1 = riderDestination.getZ();
-                }
-            }
-
-            double yOff = (flags & 2) == 2 ? 0d : this.getMountedYOffset();
-            Vec3dMod vec = new Vec3dMod(x1 - this.mobileChunk.getCenterX() + 0.5d,
-                    y1 - this.mobileChunk.minY() + yOff, z1 - this.mobileChunk.getCenterZ() + 0.5d);
-            switch (frontDir) {
-                case 0:
-                    vec = vec.rotateAroundZ(-pitch);
-                    break;
-                case 1:
-                    vec = vec.rotateAroundX(pitch);
-                    break;
-                case 2:
-                    vec = vec.rotateAroundZ(pitch);
-                    break;
-                case 3:
-                    vec = vec.rotateAroundX(-pitch);
-                    break;
-            }
-            vec = vec.rotateAroundY(yaw);
-
-            if ((flags & 1) == 1) {
-                vec.add(0, 0.25, 0);
-            }
-
-            passenger.setPos(this.getX() + vec.x, this.getY() + vec.y + this.getYOffset(passenger),
-                    this.getZ() + vec.z);
-
+            passenger.setPos(this.getPassengerPosition(passenger, riderDestination, flags, this.getYRot()));
             this.applyYawToEntity(passenger);
         }
+    }
+
+    protected Vec3 getPassengerPosition(Entity passenger, BlockPos riderDestination, int flags, float yaw) {
+        int frontDir = this.frontDirection.get2DDataValue();
+
+        float yawRadians = (float) Math.toRadians(yaw);
+        float pitch = (float) Math.toRadians(this.getXRot());
+
+        int x1 = riderDestination.getX(), y1 = riderDestination.getY(), z1 = riderDestination.getZ();
+        if ((flags & 1) == 1) {
+            if (frontDir == 0) {
+                z1 -= 1;
+            } else if (frontDir == 1) {
+                x1 += 1;
+            } else if (frontDir == 2) {
+                z1 += 1;
+            } else if (frontDir == 3) {
+                x1 -= 1;
+            }
+
+            BlockPos blockPos = new BlockPos(x1, Mth.floor(y1 + this.getMountedYOffset() + this.getYOffset(passenger)),
+                    z1);
+            BlockState state = this.mobileChunk.getBlockState(blockPos);
+            if (state.isSolidRender()) {
+                x1 = riderDestination.getX();
+                y1 = riderDestination.getY();
+                z1 = riderDestination.getZ();
+            }
+        }
+
+        double yOff = (flags & 2) == 2 ? 0d : this.getMountedYOffset();
+        Vec3dMod vec = new Vec3dMod(x1 - this.mobileChunk.getCenterX() + 0.5d,
+                y1 - this.mobileChunk.minY() + yOff, z1 - this.mobileChunk.getCenterZ() + 0.5d);
+        switch (frontDir) {
+            case 0:
+                vec = vec.rotateAroundZ(-pitch);
+                break;
+            case 1:
+                vec = vec.rotateAroundX(pitch);
+                break;
+            case 2:
+                vec = vec.rotateAroundZ(pitch);
+                break;
+            case 3:
+                vec = vec.rotateAroundX(-pitch);
+                break;
+        }
+        vec = vec.rotateAroundY(yawRadians);
+
+        if ((flags & 1) == 1) {
+            vec.add(0, 0.25, 0);
+        }
+
+        return new Vec3(this.getX() + vec.x, this.getY() + vec.y + this.getYOffset(passenger), this.getZ() + vec.z);
     }
 
     private double getYOffset(Entity passenger) {
