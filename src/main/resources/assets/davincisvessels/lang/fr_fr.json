@@ -36,7 +36,7 @@
     "key.davincisvessels.vesselinv": "Inventaire du vaisseau",
     "container.davincisvessels.engine": "Moteur",
     "container.davincisvessels.anchor_point": "Point d'ancrage",
-    "gui.davincisvessels.vesselstatus.title": "Etat du vaisseau",
+    "gui.davincisvessels.vesselstatus.title": "État du vaisseau",
     "gui.davincisvessels.vesselstatus.rename": "Rebaptiser",
     "gui.davincisvessels.vesselstatus.done": "Valider le nom",
     "gui.davincisvessels.vesselstatus.compile": "Désarrimer",
@@ -47,7 +47,7 @@
     "gui.davincisvessels.vesselstatus.type.unknown": "Type inconnu",
     "gui.davincisvessels.vesselstatus.type.airvessel": "Vaisseau aérien",
     "gui.davincisvessels.vesselstatus.type.boat": "Navire",
-    "gui.davincisvessels.vesselstatus.compilerresult": "Etat",
+    "gui.davincisvessels.vesselstatus.compilerresult": "État",
     "gui.davincisvessels.vesselstatus.count.block": "Blocs",
     "gui.davincisvessels.vesselstatus.count.balloon": "Ballons",
     "gui.davincisvessels.vesselstatus.count.tileentity": "Entités",
@@ -75,5 +75,8 @@
     "gui.davincisvessels.vesselinv.decompile": "Arrimer",
     "gui.davincisvessels.vesselinv.align": "Recentrer",
     "gui.davincisvessels.engine.title": "Carburant du moteur à vapeur",
-    "gui.davincisvessels.item.tooltip.shift": "Maintenir MAJ"
+    "gui.davincisvessels.item.tooltip.shift": "Maintenir MAJ",
+    "gui.davincisvessels.vesselinv.submerse": "Immerger le vaisseau",
+    "gui.davincisvessels.vesselinv.surface": "Remonter à la surface",
+    "key.category.davincisvessels.main": "Davinci's Vessels"
 }
