@@ -1,5 +1,5 @@
 {
-  "parent": "davincisvessels:helm",
+  "parent": "davincisvessels:assemble",
   "display": {
     "icon": {
       "id": "minecraft:stick"

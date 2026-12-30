@@ -82,15 +82,11 @@
     "achievement.davincisvessels.assemble.failure": "Oops!",
     "achievement.davincisvessels.assemble.success": "Aye Aye, cap'n!",
     "achievement.davincisvessels.assemble.mount": "Take a seat",
-    "achievement.davincisvessels.create.helm": "Almost there...",
-    "achievement.davincisvessels.create.engine": "We need more power!",
     "achievement.davincisvessels.submerse": "The depths",
     "achievement.davincisvessels.fly": "Upwards!",
     "achievement.davincisvessels.assemble.failure.desc": "What went wrong...?",
     "achievement.davincisvessels.assemble.success.desc": "She be a seaworthy vessel.",
     "achievement.davincisvessels.assemble.mount.desc": "Here's hoping for a smooth journey!",
-    "achievement.davincisvessels.create.helm.desc": "Now we prepare for something big...",
-    "achievement.davincisvessels.create.engine.desc": "Now we're talking!",
     "achievement.davincisvessels.submerse.desc": "I wonder what's down here?",
     "achievement.davincisvessels.fly.desc": "We don't need helium where we're going."
 }

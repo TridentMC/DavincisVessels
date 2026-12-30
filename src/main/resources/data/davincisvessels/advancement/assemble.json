@@ -1,5 +1,4 @@
 {
-  "parent": "davincisvessels:helm",
   "display": {
     "icon": {
       "id": "davincisvessels:floater"
@@ -9,7 +8,8 @@
     },
     "description": {
       "translate": "achievement.davincisvessels.assemble.success.desc"
-    }
+    },
+    "background": "minecraft:gui/advancements/backgrounds/stone"
   },
   "criteria": {
     "triggered": {
