@@ -42,9 +42,11 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import org.apache.commons.lang3.tuple.ImmutablePair;
 
 import java.util.Objects;
+import java.util.stream.Stream;
 
 public class EntityVessel extends EntityMovingWorld implements IElementProvider<ContainerVessel> {
 
@@ -242,19 +244,31 @@ public class EntityVessel extends EntityMovingWorld implements IElementProvider<
     public void updatePassengerPosition(Entity passenger, BlockPos riderDestination, int flags) {
         super.updatePassengerPosition(passenger, riderDestination, flags);
 
-        if (passenger != null && Objects.equals(passenger, getControllingPassenger())) {
-            boolean seated = DavincisVesselsMod.BLOCK_CONFIG.isSeat(getMobileChunk().getBlockState(getPilotSeat()).getBlock());
-            passenger.setPos(passenger.getX(), passenger.getY() - (seated ? 0.3D : 0.63D), passenger.getZ());
-        }
-
         if (submerge && !level().isClientSide()) {
-            //Apply water breathing so we don't die and apply night vision so we're not blind.
             Entity rider = passenger instanceof EntitySeat ? passenger.getFirstPassenger() : passenger;
             if (rider instanceof LivingEntity livingPassenger) {
                 addUnderwaterEffect(livingPassenger, MobEffects.WATER_BREATHING);
                 addUnderwaterEffect(livingPassenger, MobEffects.NIGHT_VISION);
             }
         }
+    }
+
+    @Override
+    protected Vec3 getPassengerPosition(Entity passenger, BlockPos riderDestination, int flags, float yaw) {
+        var position = super.getPassengerPosition(passenger, riderDestination, flags, yaw);
+        if (passenger != getControllingPassenger()) {
+            return position;
+        }
+        var seated = DavincisVesselsMod.BLOCK_CONFIG.isSeat(getMobileChunk().getBlockState(getPilotSeat()).getBlock());
+        return position.subtract(0, seated ? 0.3D : 0.63D, 0);
+    }
+
+    @Override
+    protected Stream<AABB> getRiderBoxes(float yaw) {
+        return Stream.concat(super.getRiderBoxes(yaw), capabilities.getSeats().stream()
+                .filter(Entity::isVehicle)
+                .map(seat -> seat.getFirstPassenger().getBoundingBox()
+                        .move(getPassengerPosition(seat, seat.getChunkPos(), 0, yaw).subtract(seat.position()))));
     }
 
     private void addUnderwaterEffect(LivingEntity passenger, Holder<MobEffect> effect) {
@@ -398,7 +412,10 @@ public class EntityVessel extends EntityMovingWorld implements IElementProvider<
                 deltayaw = -maxyawspeed;
             }
 
-            setYRot((float) (getYRot() + deltayaw));
+            var turnedYaw = (float) (getYRot() + deltayaw);
+            if (canTurnTo(turnedYaw)) {
+                setYRot(turnedYaw);
+            }
         }
     }
 

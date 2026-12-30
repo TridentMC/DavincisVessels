@@ -37,26 +37,12 @@ public class OrientedBoundingBox {
                 new Vec3dMod(bb.minX, bb.maxY, bb.maxZ).rotate(bb.getCenter(), xAngle, yAngle, zAngle));
 
         this.normals = Lists.newArrayList(new Vec3dMod(1, 0, 0), new Vec3dMod(0, 1, 0), new Vec3dMod(0, 0, 1)).stream()
-                .map(v -> v.rotate(Vec3.ZERO, xAngle, yAngle, yAngle))
+                .map(v -> v.rotate(Vec3.ZERO, xAngle, yAngle, zAngle))
                 .collect(Collectors.toList());
     }
 
     public OrientedBoundingBox(AABB bb) {
-        this.bb = bb;
-        this.xAngle = this.yAngle = this.zAngle = 0;
-
-        this.points = Lists.newArrayList(new Vec3dMod(bb.minX, bb.minY, bb.minZ),
-                new Vec3dMod(bb.maxX, bb.minY, bb.minZ),
-                new Vec3dMod(bb.maxX, bb.minY, bb.maxZ),
-                new Vec3dMod(bb.minX, bb.minY, bb.maxZ),
-                new Vec3dMod(bb.minX, bb.maxY, bb.minZ),
-                new Vec3dMod(bb.maxX, bb.maxY, bb.minZ),
-                new Vec3dMod(bb.maxX, bb.maxY, bb.maxZ),
-                new Vec3dMod(bb.minX, bb.maxY, bb.maxZ));
-
-        this.normals = Lists.newArrayList(new Vec3dMod(1, 0, 0), new Vec3dMod(0, 1, 0), new Vec3dMod(0, 0, 1)).stream()
-                .map(v -> v.rotate(Vec3.ZERO, xAngle, yAngle, yAngle))
-                .collect(Collectors.toList());
+        this(bb, 0, 0, 0);
     }
 
     private OrientedBoundingBox(OrientedBoundingBox boundingBox, Vec3dMod offset) {
@@ -89,19 +75,18 @@ public class OrientedBoundingBox {
         return bb.getZsize();
     }
 
-    public CollisionResult getCollisionResult(List<AABB> other, Vec3 move) {
-        double x = this.clampAxis(other, Vec3.ZERO, new Vec3(move.x, 0, 0)) ? 0 : move.x;
-        double y = this.clampAxis(other, new Vec3(x, 0, 0), new Vec3(0, move.y, 0)) ? 0 : move.y;
-        double z = this.clampAxis(other, new Vec3(x, y, 0), new Vec3(0, 0, move.z)) ? 0 : move.z;
-        boolean collided = x != move.x || y != move.y || z != move.z;
-
-        return new CollisionResult()
-                .setWillCollide(collided)
-                .setColliding(false)
-                .setClampedMovement(new Vec3dMod(x, y, z));
+    public static Vec3 clampMovement(List<OrientedBoundingBox> boxes, List<AABB> other, Vec3 move) {
+        var x = isBlocked(boxes, other, Vec3.ZERO, new Vec3(move.x, 0, 0)) ? 0 : move.x;
+        var y = isBlocked(boxes, other, new Vec3(x, 0, 0), new Vec3(0, move.y, 0)) ? 0 : move.y;
+        var z = isBlocked(boxes, other, new Vec3(x, y, 0), new Vec3(0, 0, move.z)) ? 0 : move.z;
+        return new Vec3(x, y, z);
     }
 
-    private boolean clampAxis(List<AABB> other, Vec3 moved, Vec3 move) {
+    private static boolean isBlocked(List<OrientedBoundingBox> boxes, List<AABB> other, Vec3 moved, Vec3 move) {
+        return boxes.stream().anyMatch(box -> box.blocksMovement(other, moved, move));
+    }
+
+    private boolean blocksMovement(List<AABB> other, Vec3 moved, Vec3 move) {
         if (move.lengthSqr() == 0) return false;
         OrientedBoundingBox from = this.offset(new Vec3dMod(moved));
         return other.stream()
@@ -189,18 +174,8 @@ public class OrientedBoundingBox {
     }
 
     public class CollisionResult {
-        public Vec3dMod clampedMovement = Vec3dMod.getOrigin();
         public boolean isColliding = true;
         public boolean willCollide = true;
-
-        public Vec3dMod getClampedMovement() {
-            return clampedMovement;
-        }
-
-        protected CollisionResult setClampedMovement(Vec3dMod clampedMovement) {
-            this.clampedMovement = clampedMovement;
-            return this;
-        }
 
         public boolean isColliding() {
             return isColliding;
