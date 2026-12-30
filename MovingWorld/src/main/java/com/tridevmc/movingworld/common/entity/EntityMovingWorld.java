@@ -72,6 +72,7 @@ import javax.annotation.Nonnull;
  * All moving sections of blocks extend from this class.
  */
 public abstract class EntityMovingWorld extends Entity implements IEntityWithComplexSpawn {
+    private static final double COLLISION_MARGIN = 0.02;
 
     public static final EntityDataAccessor<Boolean> IS_FLYING = SynchedEntityData
             .defineId(EntityMovingWorld.class, EntityDataSerializers.BOOLEAN);
@@ -331,15 +332,12 @@ public abstract class EntityMovingWorld extends Entity implements IEntityWithCom
         return boxes;
     }
 
-    /**
-     * The hull followed by everyone riding it, as they would be placed at the given yaw.
-     */
     private List<OrientedBoundingBox> getCollisionBoxes(float yaw) {
-        AABB hull = this.getRealBoundingBox().getBb();
-        List<OrientedBoundingBox> boxes = Lists.newArrayList(new OrientedBoundingBox(hull, 0, yaw, 0));
-        // Legs that hang below the hull would catch on the ground.
+        OrientedBoundingBox hull = this.getHullBox(yaw);
+        List<OrientedBoundingBox> boxes = Lists.newArrayList(hull);
+        // Keep riders' feet from catching on the ground.
         this.getRiderBoxes(yaw).forEach(box -> boxes.add(new OrientedBoundingBox(
-                box.setMinY(Math.max(box.minY, hull.minY)).deflate(1D / 50D))));
+                box.setMinY(Math.max(box.minY, hull.getBb().minY)).deflate(COLLISION_MARGIN))));
         return boxes;
     }
 
@@ -391,7 +389,11 @@ public abstract class EntityMovingWorld extends Entity implements IEntityWithCom
     }
 
     public OrientedBoundingBox getRealBoundingBox() {
-        return new OrientedBoundingBox(this.makeHullBox(this.position()).deflate(1D / 50D), 0, this.getYRot(), 0);
+        return this.getHullBox(this.getYRot());
+    }
+
+    private OrientedBoundingBox getHullBox(float yaw) {
+        return new OrientedBoundingBox(this.makeHullBox(this.position()).deflate(COLLISION_MARGIN), 0, yaw, 0);
     }
 
     public boolean posChanged() {
@@ -525,57 +527,29 @@ public abstract class EntityMovingWorld extends Entity implements IEntityWithCom
     }
 
     protected Vec3 getPassengerPosition(Entity passenger, BlockPos riderDestination, int flags, float yaw) {
-        int frontDir = this.frontDirection.get2DDataValue();
+        double offset = this.getYOffset(passenger);
+        BlockPos destination = riderDestination;
+        if ((flags & 1) != 0) {
+            BlockPos seat = riderDestination.relative(this.frontDirection.getOpposite());
+            int y = Mth.floor(seat.getY() + this.getMountedYOffset() + offset);
+            if (!this.mobileChunk.getBlockState(seat.atY(y)).isSolidRender()) {
+                destination = seat;
+            }
+        }
 
-        float yawRadians = (float) Math.toRadians(yaw);
+        double height = (flags & 2) == 0 ? this.getMountedYOffset() : 0;
+        Vec3dMod local = new Vec3dMod(destination.getX() - this.mobileChunk.getCenterX() + 0.5,
+                destination.getY() - this.mobileChunk.minY() + height,
+                destination.getZ() - this.mobileChunk.getCenterZ() + 0.5);
         float pitch = (float) Math.toRadians(this.getXRot());
-
-        int x1 = riderDestination.getX(), y1 = riderDestination.getY(), z1 = riderDestination.getZ();
-        if ((flags & 1) == 1) {
-            if (frontDir == 0) {
-                z1 -= 1;
-            } else if (frontDir == 1) {
-                x1 += 1;
-            } else if (frontDir == 2) {
-                z1 += 1;
-            } else if (frontDir == 3) {
-                x1 -= 1;
-            }
-
-            BlockPos blockPos = new BlockPos(x1, Mth.floor(y1 + this.getMountedYOffset() + this.getYOffset(passenger)),
-                    z1);
-            BlockState state = this.mobileChunk.getBlockState(blockPos);
-            if (state.isSolidRender()) {
-                x1 = riderDestination.getX();
-                y1 = riderDestination.getY();
-                z1 = riderDestination.getZ();
-            }
-        }
-
-        double yOff = (flags & 2) == 2 ? 0d : this.getMountedYOffset();
-        Vec3dMod vec = new Vec3dMod(x1 - this.mobileChunk.getCenterX() + 0.5d,
-                y1 - this.mobileChunk.minY() + yOff, z1 - this.mobileChunk.getCenterZ() + 0.5d);
-        switch (frontDir) {
-            case 0:
-                vec = vec.rotateAroundZ(-pitch);
-                break;
-            case 1:
-                vec = vec.rotateAroundX(pitch);
-                break;
-            case 2:
-                vec = vec.rotateAroundZ(pitch);
-                break;
-            case 3:
-                vec = vec.rotateAroundX(-pitch);
-                break;
-        }
-        vec = vec.rotateAroundY(yawRadians);
-
-        if ((flags & 1) == 1) {
-            vec.add(0, 0.25, 0);
-        }
-
-        return new Vec3(this.getX() + vec.x, this.getY() + vec.y + this.getYOffset(passenger), this.getZ() + vec.z);
+        Vec3dMod tilted = switch (this.frontDirection) {
+            case SOUTH -> local.rotateAroundZ(-pitch);
+            case WEST -> local.rotateAroundX(pitch);
+            case NORTH -> local.rotateAroundZ(pitch);
+            case EAST -> local.rotateAroundX(-pitch);
+            default -> local;
+        };
+        return this.position().add(tilted.rotateAroundY((float) Math.toRadians(yaw))).add(0, offset, 0);
     }
 
     private double getYOffset(Entity passenger) {

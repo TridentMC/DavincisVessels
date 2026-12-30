@@ -245,7 +245,6 @@ public class EntityVessel extends EntityMovingWorld implements IElementProvider<
         super.updatePassengerPosition(passenger, riderDestination, flags);
 
         if (submerge && !level().isClientSide()) {
-            //Apply water breathing so we don't die and apply night vision so we're not blind.
             Entity rider = passenger instanceof EntitySeat ? passenger.getFirstPassenger() : passenger;
             if (rider instanceof LivingEntity livingPassenger) {
                 addUnderwaterEffect(livingPassenger, MobEffects.WATER_BREATHING);
@@ -257,7 +256,7 @@ public class EntityVessel extends EntityMovingWorld implements IElementProvider<
     @Override
     protected Vec3 getPassengerPosition(Entity passenger, BlockPos riderDestination, int flags, float yaw) {
         Vec3 position = super.getPassengerPosition(passenger, riderDestination, flags, yaw);
-        if (!Objects.equals(passenger, getControllingPassenger())) {
+        if (passenger != getControllingPassenger()) {
             return position;
         }
         boolean seated = DavincisVesselsMod.BLOCK_CONFIG.isSeat(getMobileChunk().getBlockState(getPilotSeat()).getBlock());
