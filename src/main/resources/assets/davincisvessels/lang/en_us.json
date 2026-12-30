@@ -78,5 +78,15 @@
     "gui.davincisvessels.item.tooltip.shift": "Hold Shift",
     "gui.davincisvessels.vesselinv.submerse": "Submerse Vessel",
     "gui.davincisvessels.vesselinv.surface": "Surface Vessel",
-    "key.category.davincisvessels.main": "Davincis Vessels"
+    "key.category.davincisvessels.main": "Davincis Vessels",
+    "achievement.davincisvessels.assemble.failure": "Oops!",
+    "achievement.davincisvessels.assemble.success": "Aye Aye, cap'n!",
+    "achievement.davincisvessels.assemble.mount": "Take a seat",
+    "achievement.davincisvessels.submerse": "The depths",
+    "achievement.davincisvessels.fly": "Upwards!",
+    "achievement.davincisvessels.assemble.failure.desc": "What went wrong...?",
+    "achievement.davincisvessels.assemble.success.desc": "She be a seaworthy vessel.",
+    "achievement.davincisvessels.assemble.mount.desc": "Here's hoping for a smooth journey!",
+    "achievement.davincisvessels.submerse.desc": "I wonder what's down here?",
+    "achievement.davincisvessels.fly.desc": "We don't need helium where we're going."
 }

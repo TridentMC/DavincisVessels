@@ -1,0 +1,19 @@
+{
+  "parent": "davincisvessels:assemble",
+  "display": {
+    "icon": {
+      "id": "davincisvessels:seat"
+    },
+    "title": {
+      "translate": "achievement.davincisvessels.assemble.mount"
+    },
+    "description": {
+      "translate": "achievement.davincisvessels.assemble.mount.desc"
+    }
+  },
+  "criteria": {
+    "triggered": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

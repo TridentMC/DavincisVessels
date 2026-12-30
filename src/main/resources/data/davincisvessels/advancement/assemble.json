@@ -1,0 +1,19 @@
+{
+  "display": {
+    "icon": {
+      "id": "davincisvessels:floater"
+    },
+    "title": {
+      "translate": "achievement.davincisvessels.assemble.success"
+    },
+    "description": {
+      "translate": "achievement.davincisvessels.assemble.success.desc"
+    },
+    "background": "minecraft:gui/advancements/backgrounds/stone"
+  },
+  "criteria": {
+    "triggered": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

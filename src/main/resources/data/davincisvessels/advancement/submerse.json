@@ -1,0 +1,19 @@
+{
+  "parent": "davincisvessels:mount",
+  "display": {
+    "icon": {
+      "id": "minecraft:water_bucket"
+    },
+    "title": {
+      "translate": "achievement.davincisvessels.submerse"
+    },
+    "description": {
+      "translate": "achievement.davincisvessels.submerse.desc"
+    }
+  },
+  "criteria": {
+    "triggered": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}
