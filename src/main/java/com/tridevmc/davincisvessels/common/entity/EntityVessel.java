@@ -4,6 +4,7 @@ import com.tridevmc.davincisvessels.DavincisVesselsMod;
 import com.tridevmc.davincisvessels.client.control.VesselControllerClient;
 import com.tridevmc.davincisvessels.client.gui.ContainerVessel;
 import com.tridevmc.davincisvessels.common.IElementProvider;
+import com.tridevmc.davincisvessels.common.VesselAdvancement;
 import com.tridevmc.davincisvessels.common.api.tileentity.ITileEngineModifier;
 import com.tridevmc.davincisvessels.common.control.EnumVesselControlType;
 import com.tridevmc.davincisvessels.common.control.VesselControllerCommon;
@@ -300,6 +301,9 @@ public class EntityVessel extends EntityMovingWorld implements IElementProvider<
     @Override
     protected void addPassenger(Entity passenger) {
         super.addPassenger(passenger);
+        if (passenger instanceof ServerPlayer pilot) {
+            VesselAdvancement.MOUNT.award(pilot);
+        }
         if (level().isClientSide() && Objects.equals(passenger, getControllingPassenger())) {
             passenger.setYRot(getFrontYaw());
             passenger.setYHeadRot(getFrontYaw());
@@ -358,6 +362,14 @@ public class EntityVessel extends EntityMovingWorld implements IElementProvider<
         byte b0 = 5;
         float waterVolume = 0F;
         int belowWater = getBelowWater();
+        if (getControllingPassenger() instanceof ServerPlayer pilot) {
+            if (submergeMode && belowWater > 0) {
+                VesselAdvancement.SUBMERSE.award(pilot);
+            } else if (!submergeMode && belowWater == 0 && !onGround() && super.isFlying()) {
+                VesselAdvancement.FLY.award(pilot);
+            }
+        }
+
         if (belowWater > 0 && layeredBlockVolumeCount != null) {
             int k = belowWater / b0;
             for (int y = 0; y <= k && y < layeredBlockVolumeCount.length; y++) {

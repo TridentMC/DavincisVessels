@@ -75,5 +75,19 @@
     "gui.davincisvessels.vesselinv.decompile": "拆卸船身",
     "gui.davincisvessels.vesselinv.align": "校准",
     "gui.davincisvessels.engine.title": "蒸汽引擎燃料",
-    "gui.davincisvessels.item.tooltip.shift": "按住Shift"
+    "gui.davincisvessels.item.tooltip.shift": "按住Shift",
+    "achievement.davincisvessels.assemble.failure": "糟糕！",
+    "achievement.davincisvessels.assemble.success": "赞成，船长！",
+    "achievement.davincisvessels.assemble.mount": "坐下",
+    "achievement.davincisvessels.create.helm": "可有可无...",
+    "achievement.davincisvessels.create.engine": "我们需要更多的能量！",
+    "achievement.davincisvessels.submerse": "深度",
+    "achievement.davincisvessels.fly": "向上！",
+    "achievement.davincisvessels.assemble.failure.desc": "好像出了什么问题...？",
+    "achievement.davincisvessels.assemble.success.desc": "它只是一艘试航船。",
+    "achievement.davincisvessels.assemble.mount.desc": "祝愿这次航行一帆风顺！",
+    "achievement.davincisvessels.create.helm.desc": "现在我们准备搞一些大事情...",
+    "achievement.davincisvessels.create.engine.desc": "我现在正在谈论！",
+    "achievement.davincisvessels.submerse.desc": "我想知道这里有什么！",
+    "achievement.davincisvessels.fly.desc": "我们要去的地方不需要氦气。"
 }

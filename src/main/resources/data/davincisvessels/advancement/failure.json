@@ -1,0 +1,19 @@
+{
+  "parent": "davincisvessels:helm",
+  "display": {
+    "icon": {
+      "id": "minecraft:stick"
+    },
+    "title": {
+      "translate": "achievement.davincisvessels.assemble.failure"
+    },
+    "description": {
+      "translate": "achievement.davincisvessels.assemble.failure.desc"
+    }
+  },
+  "criteria": {
+    "triggered": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

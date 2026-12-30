@@ -3,6 +3,7 @@ package com.tridevmc.davincisvessels.common.tileentity;
 import com.tridevmc.davincisvessels.DavincisVesselsMod;
 import com.tridevmc.davincisvessels.client.gui.ContainerHelm;
 import com.tridevmc.davincisvessels.common.IElementProvider;
+import com.tridevmc.davincisvessels.common.VesselAdvancement;
 import com.tridevmc.davincisvessels.common.entity.EntityVessel;
 import com.tridevmc.davincisvessels.common.entity.VesselAssemblyInteractor;
 import com.tridevmc.davincisvessels.common.network.message.AssembleResultMessage;
@@ -15,6 +16,7 @@ import com.tridevmc.movingworld.common.tile.TileMovingMarkingBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.level.Level;
@@ -35,6 +37,10 @@ public class TileHelm extends TileMovingMarkingBlock implements IElementProvider
 
     @Override
     public void assembledMovingWorld(Player player, boolean returnVal) {
+        if (player instanceof ServerPlayer pilot) {
+            var advancement = getAssembleResult().isOK() ? VesselAdvancement.ASSEMBLE : VesselAdvancement.FAILURE;
+            advancement.award(pilot);
+        }
         sendAssembleResult(player, false);
         sendAssembleResult(player, true);
     }

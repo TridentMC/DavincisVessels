@@ -1,0 +1,19 @@
+{
+  "parent": "davincisvessels:helm",
+  "display": {
+    "icon": {
+      "id": "davincisvessels:floater"
+    },
+    "title": {
+      "translate": "achievement.davincisvessels.assemble.success"
+    },
+    "description": {
+      "translate": "achievement.davincisvessels.assemble.success.desc"
+    }
+  },
+  "criteria": {
+    "triggered": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

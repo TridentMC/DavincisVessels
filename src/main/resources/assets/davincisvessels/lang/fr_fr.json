@@ -78,5 +78,19 @@
     "gui.davincisvessels.item.tooltip.shift": "Maintenir MAJ",
     "gui.davincisvessels.vesselinv.submerse": "Immerger le vaisseau",
     "gui.davincisvessels.vesselinv.surface": "Remonter à la surface",
-    "key.category.davincisvessels.main": "Davinci's Vessels"
+    "key.category.davincisvessels.main": "Davinci's Vessels",
+    "achievement.davincisvessels.assemble.failure": "Oups !",
+    "achievement.davincisvessels.assemble.success": "À vos ordres, capitaine !",
+    "achievement.davincisvessels.assemble.mount": "Prenez un siège",
+    "achievement.davincisvessels.create.helm": "Presque fini...",
+    "achievement.davincisvessels.create.engine": "Plus de puissance !",
+    "achievement.davincisvessels.submerse": "Dans les profondeurs !",
+    "achievement.davincisvessels.fly": "Vers le ciel !",
+    "achievement.davincisvessels.assemble.failure.desc": "Qu'est-ce qui s'est mal passé... ?",
+    "achievement.davincisvessels.assemble.success.desc": "Un solide vaisseau.",
+    "achievement.davincisvessels.assemble.mount.desc": "Souhaitons-nous un voyage sans soucis !",
+    "achievement.davincisvessels.create.helm.desc": "Préparons-nous à de grandes choses...",
+    "achievement.davincisvessels.create.engine.desc": "Maintenant c'est du sérieux !",
+    "achievement.davincisvessels.submerse.desc": "Je me demande ce qu'il y a là-dessous...",
+    "achievement.davincisvessels.fly.desc": "Pas besoin d'hélium là où nous allons."
 }
