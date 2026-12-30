@@ -362,14 +362,6 @@ public class EntityVessel extends EntityMovingWorld implements IElementProvider<
         byte b0 = 5;
         float waterVolume = 0F;
         int belowWater = getBelowWater();
-        if (getControllingPassenger() instanceof ServerPlayer pilot) {
-            if (submergeMode && belowWater > 0) {
-                VesselAdvancement.SUBMERSE.award(pilot);
-            } else if (!submergeMode && belowWater == 0 && !onGround() && super.isFlying()) {
-                VesselAdvancement.FLY.award(pilot);
-            }
-        }
-
         if (belowWater > 0 && layeredBlockVolumeCount != null) {
             int k = belowWater / b0;
             for (int y = 0; y <= k && y < layeredBlockVolumeCount.length; y++) {
@@ -401,7 +393,15 @@ public class EntityVessel extends EntityMovingWorld implements IElementProvider<
                 setDeltaMovement(getDeltaMovement().subtract(0, gravity, 0));
         }
 
+        var previousY = getY();
         super.handleServerUpdate(horizontalVelocity);
+        if (getControllingPassenger() instanceof ServerPlayer pilot) {
+            if (submergeMode && belowWater > 0) {
+                VesselAdvancement.SUBMERSE.award(pilot);
+            } else if (!submergeMode && belowWater == 0 && getY() > previousY && super.isFlying()) {
+                VesselAdvancement.FLY.award(pilot);
+            }
+        }
     }
 
     @Override
