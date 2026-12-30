@@ -305,8 +305,8 @@ public abstract class EntityMovingWorld extends Entity implements IEntityWithCom
             this.setDeltaMovement(Vec3.ZERO);
         }
 
-        List<OrientedBoundingBox> boxes = this.getCollisionBoxes(this.getYRot());
-        Vec3 allowedMovement = OrientedBoundingBox.clampMovement(boxes, this.getPotentialCollisions(boxes, movement), movement);
+        var boxes = this.getCollisionBoxes(this.getYRot());
+        var allowedMovement = OrientedBoundingBox.clampMovement(boxes, this.getPotentialCollisions(boxes, movement), movement);
 
         if (allowedMovement.lengthSqr() > 1.0E-7D) {
             this.setPos(this.getX() + allowedMovement.x, this.getY() + allowedMovement.y, this.getZ() + allowedMovement.z);
@@ -333,8 +333,8 @@ public abstract class EntityMovingWorld extends Entity implements IEntityWithCom
     }
 
     private List<OrientedBoundingBox> getCollisionBoxes(float yaw) {
-        OrientedBoundingBox hull = this.getHullBox(yaw);
-        List<OrientedBoundingBox> boxes = Lists.newArrayList(hull);
+        var hull = this.getHullBox(yaw);
+        var boxes = Lists.newArrayList(hull);
         // Keep riders' feet from catching on the ground.
         this.getRiderBoxes(yaw).forEach(box -> boxes.add(new OrientedBoundingBox(
                 box.setMinY(Math.max(box.minY, hull.getBb().minY)).deflate(COLLISION_MARGIN))));
@@ -347,9 +347,9 @@ public abstract class EntityMovingWorld extends Entity implements IEntityWithCom
     }
 
     protected boolean canTurnTo(float yaw) {
-        List<OrientedBoundingBox> current = this.getCollisionBoxes(this.getYRot());
-        List<OrientedBoundingBox> turned = this.getCollisionBoxes(yaw);
-        List<AABB> obstacles = this.getPotentialCollisions(turned, Vec3.ZERO);
+        var current = this.getCollisionBoxes(this.getYRot());
+        var turned = this.getCollisionBoxes(yaw);
+        var obstacles = this.getPotentialCollisions(turned, Vec3.ZERO);
         return IntStream.range(0, turned.size())
                 .noneMatch(i -> turned.get(i).hasNewCollision(obstacles, current.get(i)));
     }
@@ -527,22 +527,22 @@ public abstract class EntityMovingWorld extends Entity implements IEntityWithCom
     }
 
     protected Vec3 getPassengerPosition(Entity passenger, BlockPos riderDestination, int flags, float yaw) {
-        double offset = this.getYOffset(passenger);
-        BlockPos destination = riderDestination;
+        var offset = this.getYOffset(passenger);
+        var destination = riderDestination;
         if ((flags & 1) != 0) {
-            BlockPos seat = riderDestination.relative(this.frontDirection.getOpposite());
-            int y = Mth.floor(seat.getY() + this.getMountedYOffset() + offset);
+            var seat = riderDestination.relative(this.frontDirection.getOpposite());
+            var y = Mth.floor(seat.getY() + this.getMountedYOffset() + offset);
             if (!this.mobileChunk.getBlockState(seat.atY(y)).isSolidRender()) {
                 destination = seat;
             }
         }
 
-        double height = (flags & 2) == 0 ? this.getMountedYOffset() : 0;
-        Vec3dMod local = new Vec3dMod(destination.getX() - this.mobileChunk.getCenterX() + 0.5,
+        var height = (flags & 2) == 0 ? this.getMountedYOffset() : 0;
+        var local = new Vec3dMod(destination.getX() - this.mobileChunk.getCenterX() + 0.5,
                 destination.getY() - this.mobileChunk.minY() + height,
                 destination.getZ() - this.mobileChunk.getCenterZ() + 0.5);
-        float pitch = (float) Math.toRadians(this.getXRot());
-        Vec3dMod tilted = switch (this.frontDirection) {
+        var pitch = (float) Math.toRadians(this.getXRot());
+        var tilted = switch (this.frontDirection) {
             case SOUTH -> local.rotateAroundZ(-pitch);
             case WEST -> local.rotateAroundX(pitch);
             case NORTH -> local.rotateAroundZ(pitch);

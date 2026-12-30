@@ -255,11 +255,11 @@ public class EntityVessel extends EntityMovingWorld implements IElementProvider<
 
     @Override
     protected Vec3 getPassengerPosition(Entity passenger, BlockPos riderDestination, int flags, float yaw) {
-        Vec3 position = super.getPassengerPosition(passenger, riderDestination, flags, yaw);
+        var position = super.getPassengerPosition(passenger, riderDestination, flags, yaw);
         if (passenger != getControllingPassenger()) {
             return position;
         }
-        boolean seated = DavincisVesselsMod.BLOCK_CONFIG.isSeat(getMobileChunk().getBlockState(getPilotSeat()).getBlock());
+        var seated = DavincisVesselsMod.BLOCK_CONFIG.isSeat(getMobileChunk().getBlockState(getPilotSeat()).getBlock());
         return position.subtract(0, seated ? 0.3D : 0.63D, 0);
     }
 
@@ -412,7 +412,7 @@ public class EntityVessel extends EntityMovingWorld implements IElementProvider<
                 deltayaw = -maxyawspeed;
             }
 
-            float turnedYaw = (float) (getYRot() + deltayaw);
+            var turnedYaw = (float) (getYRot() + deltayaw);
             if (canTurnTo(turnedYaw)) {
                 setYRot(turnedYaw);
             }

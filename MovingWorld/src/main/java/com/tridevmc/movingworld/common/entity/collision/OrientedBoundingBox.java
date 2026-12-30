@@ -76,9 +76,9 @@ public class OrientedBoundingBox {
     }
 
     public static Vec3 clampMovement(List<OrientedBoundingBox> boxes, List<AABB> other, Vec3 move) {
-        double x = isBlocked(boxes, other, Vec3.ZERO, new Vec3(move.x, 0, 0)) ? 0 : move.x;
-        double y = isBlocked(boxes, other, new Vec3(x, 0, 0), new Vec3(0, move.y, 0)) ? 0 : move.y;
-        double z = isBlocked(boxes, other, new Vec3(x, y, 0), new Vec3(0, 0, move.z)) ? 0 : move.z;
+        var x = isBlocked(boxes, other, Vec3.ZERO, new Vec3(move.x, 0, 0)) ? 0 : move.x;
+        var y = isBlocked(boxes, other, new Vec3(x, 0, 0), new Vec3(0, move.y, 0)) ? 0 : move.y;
+        var z = isBlocked(boxes, other, new Vec3(x, y, 0), new Vec3(0, 0, move.z)) ? 0 : move.z;
         return new Vec3(x, y, z);
     }
 
